@@ -1,0 +1,39 @@
+{
+  "name": "Penguin lamp",
+  "version": "1.0",
+  "description": "Cute chibi penguin that will become the stand of a table lamp. The lampshade is the penguin's head, so there is no head: the stand ends in a flat, round 35 mm neck, the thinnest part of the stand, where the shade connects (the shade mount follows in a later version).\nSix parts, printed separately and glued together: the round, barrel-shaped black body with big, thick, round flippers (62 mm long) that hang from just below the collar, the big white tummy (a trapezoid with rounded corners, about 49 mm wide at the bottom and 5 mm slimmer at the top, that reaches from just above the feet all the way up to the top of the neck, hidden under the collar there, and sits in a pocket in the front of the body), two yellow feet (mirrored, each turned outward by 10 degrees so they point 20 degrees away from each other, with three stubby toes), the turquoise collar (a plain neck band and a flap that ends in two pointed tips, 24 mm deep at the tips and 8 mm deep at the sides and back, with three chevrons on each side) and the white medic pack with a plain cross. The collar covers the top of the tummy, which shows only in the V between the tips, and the flippers start 1 mm below the collar band. The bottom of the body is a rounded W: two flat pads where the feet attach, a 45 degree ridge 2.5 mm high between them and the outer edges rounded up at 45 degrees, so it prints without supports. Assembled the stand is 83 mm high (5 mm feet, 78 mm body, the collar adds no height), the body is 83 mm wide at the flippers, and the pack stands beside the right side of the body, partly under the flipper (83 x 59 mm in total).\nPrint in PLA with 0.2 mm layers, about 15% infill and no supports: the body and pack upright, the tummy on its flat back, the feet flat and the collar upside down on its top. The print plate file holds all parts in these positions (about 167 x 133 mm). Small 3 mm locating pins and 3.4 mm holes line the parts up (two per foot, two for the tummy, one for the pack). The chevrons on the collar and the cross on the pack are engraved to be painted (for instance dark blue chevrons and a red cross); every part is printed as one solid in one color. Material estimate: about 98 g of PLA in total (1.6 mm shell, 15% infill).\nAssembly, gluing each joint: press the tummy into the pocket in the front of the body, glue the two feet under the body (the pins go into the holes in its bottom), glue the pack to the right side of the body, then slide the collar over the neck from above until it seats on the taper; its top is flush with the neck and its tips lie over the top of the tummy (the tummy goes in first; the neck top is formed by the body and the tummy together). Paint the engraved chevrons and the cross.",
+  "files": [
+    {
+      "file": "combined.stl",
+      "name": "Assembled lamp stand"
+    },
+    {
+      "file": "penguin-lamp.stl",
+      "name": "Print plate"
+    },
+    {
+      "file": "part-body.stl",
+      "name": "Body"
+    },
+    {
+      "file": "part-tummy.stl",
+      "name": "Tummy"
+    },
+    {
+      "file": "part-foot-left.stl",
+      "name": "Left foot"
+    },
+    {
+      "file": "part-foot-right.stl",
+      "name": "Right foot"
+    },
+    {
+      "file": "part-collar.stl",
+      "name": "Collar"
+    },
+    {
+      "file": "part-medic-pack.stl",
+      "name": "Medic pack"
+    }
+  ]
+}
