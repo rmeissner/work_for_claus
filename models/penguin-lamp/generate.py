@@ -5,8 +5,11 @@ All dimensions are in millimeters. The penguin faces -Y and stands on Z = 0.
 
 The stand is six parts that are printed separately and glued together: the
 black body, the white tummy, two yellow feet, the blue collar and the white
-medic pack. The lampshade is the penguin's head and sits on the flat 35 mm
-neck at the top of the body (the shade mount follows in a later version).
+medic pack. The lampshade is the penguin's head: it screws onto a "Loopy Lamp"
+connector that stands on the flat 40 mm neck at the top of the body. Two D-shaped
+holes in the neck take the pegs of the connector, and a cable channel runs straight
+down through the body to the underside, where a groove leads the cable of the USB LED
+kit out at the back (the feet are cut away from the channel opening).
 The bottom of the body is a rounded W: two flat pads where the feet attach and a
 ridge in between. Small locating pins and holes line the parts up. Every pin sits on the part
 that prints with that face up, or on a face whose pin needs no support.
@@ -37,28 +40,36 @@ MIN_PIECE_VOLUME = 1.0  # mm3; smaller pieces are numerical specks
 RING_SEGMENTS = 96  # corners of every lathed ring; a multiple of 4 keeps the axes exact
 RING_PITCH = 1.0  # mm between the rings of a lathed solid
 
-# Heights: the feet are 5 mm, the body 78 mm on top of them.
-FEET_HEIGHT = 5.0
-SHORTENING = 7.0  # shorter shoulders: no black body shows under the collar
-TOTAL_HEIGHT = 90.0 - SHORTENING
+# Scale: the shape and layout dimensions below were drawn for a 35 mm neck and are
+# multiplied by SCALE, so the neck is wide enough for the lamp connector. Dimensions
+# that are about printing or fitting (pins, holes, clearances, gaps, wall and
+# engraving depths, bevels) stay as they are.
+NECK_WIDTH = 40.0  # the lampshade connects here; nowhere is the body thinner
+SCALE = NECK_WIDTH / 35.0
+
+# Heights: the feet are 5.7 mm, the body 89 mm on top of them.
+FEET_HEIGHT = 5.0 * SCALE
+SHORTENING = 7.0 * SCALE  # shorter shoulders: no black body shows under the collar
+TOTAL_HEIGHT = 90.0 * SCALE - SHORTENING
 
 # Body: widest low, narrowing to a flat round neck; it is thinnest at the neck.
-BODY_RADIUS = 32.5  # of the lathed body at its widest; the flippers add a bit
-NECK_WIDTH = 35.0  # the lampshade connects here; nowhere is the body thinner
-WIDEST_Z = 38.0
-BOTTOM_RADIUS = 27.0  # x radius of the flat bottom
+BODY_RADIUS = 32.5 * SCALE  # of the lathed body at its widest; the flippers add a bit
+WIDEST_Z = 38.0 * SCALE
+BOTTOM_RADIUS = 27.0 * SCALE  # x radius of the flat bottom
 SHOULDER_POWER = 2.2  # above 2: fuller, rounder shoulders
 HIP_POWER = 3.0  # the hips bulge out quickly and round into the bottom
 DEPTH_RATIO = 0.9  # y radius / x radius at the widest; 1 (round) at the neck
 
-FLIPPER_BULGE = 9.0  # how far the flippers stand out of the body side
+FLIPPER_BULGE = 9.0 * SCALE  # how far the flippers stand out of the body side
 FLIPPER_RADII = (
-    22.0,
-    14.0,
-    31.0,
-)  # 62 mm long, round and thick; fat so its underside tapers
-FLIPPER_CENTER_Y = 1.0
-FLIPPER_CENTER_Z = 43.5  # the top is 1.2 mm below the lower edge of the collar band
+    22.0 * SCALE,
+    14.0 * SCALE,
+    31.0 * SCALE,
+)  # 71 mm long, round and thick; fat so its underside tapers
+FLIPPER_CENTER_Y = 1.0 * SCALE
+FLIPPER_CENTER_Z = (
+    43.5 * SCALE
+)  # the top is 1.2 mm below the lower edge of the collar band
 
 # Collar: slides over the neck from above, after the tummy is glued in; its top is
 # flush with the neck. A neck band with a plain top edge, and a flap below it that
@@ -70,74 +81,119 @@ FLAP_THICKNESS = 2.2
 TOP_BEVEL = 0.4  # the outer top edge widens by this much over TOP_BEVEL_DEPTH
 TOP_BEVEL_DEPTH = 1.2  # shallow, as the body taper already leans the wall outwards
 BAND_BOTTOM_Z = (
-    82.0 - SHORTENING
+    82.0 * SCALE - SHORTENING
 )  # the band alone is all that hangs at the back and sides
-TIP_BOTTOM_Z = 66.0 - SHORTENING  # the tips cover the top 13 mm of the tummy
+TIP_BOTTOM_Z = 66.0 * SCALE - SHORTENING  # the tips cover the top 15 mm of the tummy
 COLLAR_HEIGHT = TOTAL_HEIGHT - TIP_BOTTOM_Z  # at the tips
-TIP_WIDTH = 1.2  # the flat at the bottom of a tip
-TIP_X = 6.5  # x of the middle of a tip
-NOTCH_X = 0.8  # half width of the V gap at the band
-FLAP_SIDE_X = 25.5  # where the lower edge of a flap meets the band at the side
-FLAP_SIDE_Z = 78.0 - SHORTENING  # z of that corner
-CHEVRON_HEIGHT, CHEVRON_DEPTH, CHEVRON_STROKE = 4.2, 2.0, 1.7  # arm size, tip, width
-CHEVRON_PITCH = 3.3
-CHEVRON_X0 = 9.0  # x of the arm ends of the innermost chevron
-CHEVRON_Z = 81.0 - SHORTENING  # z of the chevron tips
+TIP_WIDTH = 1.2 * SCALE  # the flat at the bottom of a tip
+TIP_X = 6.5 * SCALE  # x of the middle of a tip
+NOTCH_X = 0.8 * SCALE  # half width of the V gap at the band
+FLAP_SIDE_X = 25.5 * SCALE  # where the lower edge of a flap meets the band at the side
+FLAP_SIDE_Z = 78.0 * SCALE - SHORTENING  # z of that corner
+CHEVRON_HEIGHT, CHEVRON_DEPTH, CHEVRON_STROKE = (
+    4.2 * SCALE,
+    2.0 * SCALE,
+    1.7 * SCALE,
+)  # arm size, tip, width
+CHEVRON_PITCH = 3.3 * SCALE
+CHEVRON_X0 = 9.0 * SCALE  # x of the arm ends of the innermost chevron
+CHEVRON_Z = 81.0 * SCALE - SHORTENING  # z of the chevron tips
 CHEVRON_ENGRAVE = 0.8  # depth of the engraving
 ENGRAVE_STEP = 0.2  # layer height of the 45 degree walls of the engraving
 
 # Tummy: sits in a pocket with a flat back plane in the front of the body. It is a
 # rounded trapezoid that reaches from just above the feet up to the top of the neck
 # (hidden under the collar there) and is TUMMY_TAPER narrower at the top than at the bottom.
-TUMMY_BOTTOM_Z = 15.0
-TUMMY_WIDTH = 44.0  # at the flat back, at the bottom; the front shows a bit more
-TUMMY_TAPER = 5.0  # narrower at z = TOTAL_HEIGHT: 2.5 mm per side
+TUMMY_BOTTOM_Z = 15.0 * SCALE
+TUMMY_WIDTH = (
+    44.0 * SCALE
+)  # at the flat back, at the bottom; the front shows a bit more
+TUMMY_TAPER = 5.0 * SCALE  # narrower at z = TOTAL_HEIGHT: 2.9 mm per side
 TUMMY_OVERSHOOT = (
-    4.0  # the outline runs on above the neck top; the tummy ends flush with it
-)
-TUMMY_CORNER_BOTTOM = 13.0  # radius of the bottom corners
-TUMMY_CORNER_TOP = 4.0  # and of the top corners
+    4.0 * SCALE
+)  # the outline runs on above the neck top; the tummy ends flush with it
+TUMMY_CORNER_BOTTOM = 13.0 * SCALE  # radius of the bottom corners
+TUMMY_CORNER_TOP = 4.0 * SCALE  # and of the top corners
 TUMMY_TOP_THICKNESS = 1.2  # of the tummy at the neck top, in the middle
 TUMMY_FIT_Z = (
-    65.0  # the pocket depth is fitted below this; above it the shoulder falls away
-)
-POCKET_FLARE = 12.0  # the walls lean outward at 45 degrees over this depth
+    65.0 * SCALE
+)  # the pocket depth is fitted below this; above it the shoulder falls away
+POCKET_FLARE = 12.0 * SCALE  # the walls lean outward at 45 degrees over this depth
 POCKET_DEPTH = 1.5  # at the shallowest point of the outline
 TUMMY_RAISE = 0.6  # the tummy stands this far proud of the black surface
 WING_COLLAR_GAP = 0.6  # between the flippers and the lower edge of the collar flap
 TUMMY_COLLAR_GAP = 0.2  # between the tummy and the collar flap over it
 TUMMY_CLEARANCE = 0.15  # around the outline
-TUMMY_PIN_Z = (24.0, 66.0)
+# Heights of the pins: 24 and 66 mm scaled, nudged so that the point of the pin's 45 degree
+# V lands just under a layer (z = 7.2 mm below its middle is a multiple of 0.2 mm), which
+# keeps the first layer of the pin narrow.
+TUMMY_PIN_Z = (27.3, 75.3)
 
 # Bottom of the body: a rounded W seen from the front. The low points are flat pads that
 # match the flat tops of the feet; between them a ridge rises W_HEIGHT; everywhere else the
 # underside climbs at 45 degrees (the printable limit) up to the body wall.
-W_HEIGHT = 2.5
+W_HEIGHT = 2.5 * SCALE
 
 # Feet: two pads under the body, each turned outward, with stubby toes at the front.
-FOOT_RADII = (11.0, 17.0)  # x and y radius of a pad
+FOOT_RADII = (11.0 * SCALE, 17.0 * SCALE)  # x and y radius of a pad
 FOOT_EDGE_ROUNDING = 1.2
-FOOT_X = 13.5  # of the pad centers; the pads are 5 mm apart
-FOOT_Y = -1.0
+FOOT_X = 13.5 * SCALE  # of the pad centers; the pads are 5.7 mm apart
+FOOT_Y = -1.0 * SCALE
 FOOT_ANGLE = 10.0  # each foot is turned outward by this much: 20 degrees between them
-TOE_RADII = (3.6, 5.2, FEET_HEIGHT - 0.6)
-TOE_CENTERS = ((-6.0, -17.0), (0.0, -19.0), (6.0, -17.0))  # in the foot's own frame
-FOOT_PINS = ((0.0, -6.0), (0.0, 8.0))  # in the foot's own frame
+TOE_RADII = (3.6 * SCALE, 5.2 * SCALE, FEET_HEIGHT - 0.6)
+TOE_CENTERS = (
+    (-6.0 * SCALE, -17.0 * SCALE),
+    (0.0, -19.0 * SCALE),
+    (6.0 * SCALE, -17.0 * SCALE),
+)  # in the foot's own frame
+FOOT_PINS = (
+    (0.0, -6.0 * SCALE),
+    (0.0, 8.0 * SCALE),
+)  # in the foot's own frame
 
 # Medic pack: stands on the table against the body side.
-PACK_X = (15.0, 41.0)  # before the cut that makes it hug the body
-PACK_Y = (-11.5, 11.5)  # its long side runs front to back
-PACK_HEIGHT = 26.0
+PACK_X = (15.0 * SCALE, 41.0 * SCALE)  # before the cut that makes it hug the body
+PACK_Y = (-11.5 * SCALE, 11.5 * SCALE)  # its long side runs front to back
+PACK_HEIGHT = 26.0 * SCALE
 PACK_ROUNDING = 2.0
 PACK_CLEARANCE = 0.2  # between the pack and the body or the feet
-CROSS_ARM, CROSS_THICK, CROSS_DEPTH = 15.0, 5.0, 0.8
-PACK_PIN_Z = 14.0
+CROSS_ARM, CROSS_THICK, CROSS_DEPTH = 15.0 * SCALE, 5.0 * SCALE, 0.8
+PACK_PIN_Z = 14.0 * SCALE
 
 # Locating pins and holes.
 PIN_DIAMETER = 3.0
 PIN_LENGTH = 3.0
 HOLE_DIAMETER = 3.4
 HOLE_DEPTH = 3.5
+
+# Lamp connection: the "Loopy Lamp" MH001 connector stands on the neck top with the
+# middle of its round hub on the neck axis. Two D-shaped pegs (5 x 8.5 mm, flat side
+# to the front) stick out of its underside into the neck. Its 20 mm cable hole, 6.7 mm
+# behind the hub middle, lets the cable of the USB LED kit through.
+PEG_X = 14.0  # of the peg holes, either side of the neck axis (28 mm apart)
+PEG_WIDTH, PEG_LENGTH = 5.2, 8.67  # D of the connector holes (x, y), as measured
+PEG_FLAT_Y = -1.8  # y of the flat side of the D, from the middle of the hub
+PEG_DEPTH = 5.0  # the pegs are 10 mm long and sit 7 mm deep in the connector
+
+# The pegs we print: a D that fits the holes in the connector well, with chamfered
+# ends. 3 mm of a peg sticks out of the connector's underside into a hole in the neck
+# of the same size as the connector's holes, as in the Loopy Lamp bodies.
+PEG_SIZE = (5.0, 8.4, 10.0)  # width, length, height
+PEG_INSET = (PEG_LENGTH - PEG_SIZE[1]) / 2  # the peg sits centred in the connector hole
+PEG_CHAMFER = 0.5
+PEG_OUT = 3.0
+
+# Cable channel: a rounded square runs straight down through the body, wide enough
+# for the switch and USB plug of the LED kit. As in the Loopy Lamp bodies it reaches
+# 7.3 mm in front of and 14.8 mm behind the line of the peg holes; it is 20 mm wide,
+# but narrower where the wall next to the peg holes would be thinner than MIN_WALL.
+MIN_WALL = 1.6  # of the body around the channel, as 4 perimeters of 0.4 mm
+CHANNEL_WIDTH = 2 * (PEG_X - PEG_WIDTH / 2 - MIN_WALL)
+PEG_MIDDLE_Y = PEG_FLAT_Y + PEG_LENGTH / 2
+CHANNEL_Y = (PEG_MIDDLE_Y - 7.3, PEG_MIDDLE_Y + 14.8)
+CHANNEL_CORNERS = (5.0, 1.0)  # radius at the back and at the front
+CABLE_GROOVE = (3.0, 3.5)  # width and height of the groove from the channel to the back
+FEET_CLEARANCE = 1.0  # the feet are cut this far away from the channel opening
 
 PLATE_GAP = 6.0
 PLATE_COLUMNS = 3
@@ -148,6 +204,7 @@ WHITE = (246, 246, 242)
 YELLOW = (250, 205, 35)
 TURQUOISE = (64, 190, 210)
 PACK_WHITE = (232, 236, 240)
+CONNECTOR_GREY = (190, 192, 196)  # the connector in the preview
 
 # Material estimate: shell and 15% infill inside.
 SHELL = 1.6
@@ -156,6 +213,7 @@ PLA_DENSITY = 1.24  # g/cm3
 
 DIRECTORY = Path(__file__).parent
 COMBINED_OUTPUT = DIRECTORY / "combined.stl"
+PREVIEW_OUTPUT = DIRECTORY / "preview-with-connector.stl"
 PLATE_OUTPUT = DIRECTORY / "penguin-lamp.stl"
 PART_FILES = {
     "body": "part-body.stl",
@@ -164,6 +222,7 @@ PART_FILES = {
     "foot-right": "part-foot-right.stl",
     "collar": "part-collar.stl",
     "pack": "part-medic-pack.stl",
+    "peg": "part-peg.stl",
 }
 
 Vec = tuple[float, float, float]
@@ -338,6 +397,16 @@ def up_hole(x: float, y: float, z: float) -> Manifold:
     ).translate((x, y, z - 1))
 
 
+def side_hole(y: float, z: float, x: float, length: float) -> Manifold:
+    """Hole along +X from the plane ``x``, with a 45 degree roof so it prints without supports."""
+    r = hole_radius()
+    k = r / math.sqrt(2)  # where the roof lines touch the round hole
+    roof = CrossSection([[(-k, k), (k, k), (0, 2 * k)]])
+    shape = CrossSection.circle(r, 32) + roof
+    # Extruded along +X: the shape's (x, y) become (y, z).
+    return Manifold.extrude(shape, length).rotate((90, 0, 90)).translate((x, y, z))
+
+
 def front_pin(x: float, z: float, y: float) -> Manifold:
     """Pin sticking out of the plane ``y`` towards the front, sunk 1 mm into the part behind."""
     return prism_y(pin_profile().translate((x, z)), PIN_LENGTH + 1).translate(
@@ -438,7 +507,7 @@ def pocket_plane() -> float:
     POCKET_DEPTH behind the body surface at its shallowest edge below TUMMY_FIT_Z, but
     never further forward than leaves the tummy TUMMY_TOP_THICKNESS at the neck top.
     """
-    plane = front_y(0, TUMMY_BOTTOM_Z + 25.0)
+    plane = front_y(0, TUMMY_BOTTOM_Z + 25.0 * SCALE)
     for _ in range(10):
         plane += POCKET_DEPTH - min(pocket_depths(plane))
     neck_front = -NECK_WIDTH / 2 - TUMMY_RAISE
@@ -497,16 +566,69 @@ def body_base() -> Manifold:
     return ((body_solid() + flippers()) ^ underside_hull()) - ridge_trench()
 
 
+def channel_profile(grow: float = 0.0) -> CrossSection:
+    """The cable channel seen from above: a rounded square, ``grow`` mm larger all around.
+
+    The hub of the connector is at the origin and the back is +Y. The back corners are
+    round, the front ones barely.
+    """
+    half = CHANNEL_WIDTH / 2
+    y0, y1 = CHANNEL_Y
+    circles = []
+    for sign in (-1, 1):
+        for r, x, y in (
+            (CHANNEL_CORNERS[0], half - CHANNEL_CORNERS[0], y1 - CHANNEL_CORNERS[0]),
+            (CHANNEL_CORNERS[1], half - CHANNEL_CORNERS[1], y0 + CHANNEL_CORNERS[1]),
+        ):
+            circles.append(CrossSection.circle(r + grow, 64).translate((sign * x, y)))
+    return CrossSection.batch_hull(circles)
+
+
+def d_shape(width: float, length: float, flat_y: float) -> CrossSection:
+    """A D: the flat side to the front (-Y) at ``flat_y``, a round end at the back."""
+    r = width / 2
+    flat = CrossSection.square((width, 0.01)).translate((-r, flat_y))
+    end = CrossSection.circle(r, 48).translate((0, flat_y + length - r))
+    return CrossSection.batch_hull([flat, end])
+
+
+def peg_hole_profile() -> CrossSection:
+    """The hole for a peg in the neck: the same D as the holes in the connector."""
+    return d_shape(PEG_WIDTH, PEG_LENGTH, PEG_FLAT_Y)
+
+
+def peg_holes() -> Manifold:
+    """The two D-shaped holes in the neck top that take the pegs of the connector."""
+    d = Manifold.extrude(peg_hole_profile(), PEG_DEPTH + 1)
+    d = d.translate((0, 0, TOTAL_HEIGHT - PEG_DEPTH))
+    return d.translate((PEG_X, 0, 0)) + d.translate((-PEG_X, 0, 0))
+
+
+def cable_channel() -> Manifold:
+    """Straight through the body from the neck top to the underside."""
+    return Manifold.extrude(channel_profile(), TOTAL_HEIGHT + 2).translate((0, 0, -1))
+
+
+def cable_groove() -> Manifold:
+    """A slot in the underside from the channel to the back edge, for the cable to lie in.
+
+    Its roof is flat and only CABLE_GROOVE[0] wide, a bridge short enough to print.
+    """
+    width, height = CABLE_GROOVE
+    roof = FEET_HEIGHT + W_HEIGHT + height  # measured from the top of the ridge
+    slot = Manifold.cube((width, 100.0, roof), center=False)
+    return slot.translate((-width / 2, 0, 0))
+
+
 def build_body() -> Manifold:
     pocket = tummy_prism(pocket_plane(), TUMMY_CLEARANCE)
-    body = body_base() - pocket
+    body = body_base() - pocket - cable_channel() - cable_groove() - peg_holes()
     for z in TUMMY_PIN_Z:
         body += front_pin(0, z, pocket_plane())
     for x, y in foot_pin_spots():
         body -= up_hole(x, y, FEET_HEIGHT) + up_hole(-x, y, FEET_HEIGHT)
     y, x = pack_pin_spot()
-    hole = Manifold.cylinder(HOLE_DEPTH + 3, hole_radius(), circular_segments=32)
-    return body - hole.rotate((0, -90, 0)).translate((x + 3, y, PACK_PIN_Z))
+    return body - side_hole(y, PACK_PIN_Z, x - HOLE_DEPTH, HOLE_DEPTH + 3)
 
 
 def build_tummy() -> Manifold:
@@ -525,7 +647,8 @@ def build_tummy() -> Manifold:
 def build_foot() -> Manifold:
     """The right foot: a flat pad with a rounded edge, three stubby toes and two pins.
 
-    It is built straight, then turned outward (towards +X) about its center.
+    It is built straight, then turned outward (towards +X) about its center. The pad
+    is cut away from the opening of the cable channel.
     """
     a, b = FOOT_RADII
     r = FOOT_EDGE_ROUNDING
@@ -543,7 +666,18 @@ def build_foot() -> Manifold:
     foot = Manifold.batch_boolean(pieces, 0) ^ keep
     for x, y in FOOT_PINS:
         foot += up_pin(x, y, FEET_HEIGHT)
-    return foot.rotate((0, 0, FOOT_ANGLE)).translate((FOOT_X, FOOT_Y, 0))
+    foot = foot.rotate((0, 0, FOOT_ANGLE)).translate((FOOT_X, FOOT_Y, 0))
+    return foot - channel_opening()
+
+
+def channel_opening() -> Manifold:
+    """The cable channel and FEET_CLEARANCE around it, through the height of the feet.
+
+    It is only cut from the tops and the inner sides of the pads, behind their toes,
+    so the feet look the same from the front.
+    """
+    profile = channel_profile().offset(FEET_CLEARANCE, JoinType.Round, 64)
+    return Manifold.extrude(profile, FEET_HEIGHT + 2).translate((0, 0, -1))
 
 
 def collar_thickness(z: float) -> float:
@@ -704,6 +838,140 @@ def build_pack() -> Manifold:
     return pack + pin
 
 
+def build_peg() -> Manifold:
+    """A peg standing upright on z = 0, its flat side at y = 0; the ends are chamfered."""
+    width, length, height = PEG_SIZE
+    shape = d_shape(width, length, 0.0)
+    small = shape.offset(-PEG_CHAMFER, JoinType.Miter)
+
+    def slab(profile: CrossSection, z: float) -> Manifold:
+        return Manifold.extrude(profile, 0.01).translate((0, 0, z))
+
+    top = height - PEG_CHAMFER
+    pieces = [
+        Manifold.batch_hull([slab(small, 0.0), slab(shape, PEG_CHAMFER)]),
+        Manifold.batch_hull([slab(shape, PEG_CHAMFER), slab(shape, top)]),
+        Manifold.batch_hull([slab(shape, top), slab(small, height - 0.01)]),
+    ]
+    return Manifold.batch_boolean(pieces, 0)
+
+
+def print_peg() -> Manifold:
+    """The peg lying on its flat side, so it needs no support."""
+    return on_bed(build_peg().rotate((90, 0, 0)))
+
+
+# Connector preview -------------------------------------------------------------
+# An approximate stand-in for the third-party "Loopy Lamp" MH001 connector, only to
+# show proportions in the preview. It is not the real model and not for printing.
+# Sizes were measured on the real part; the origin is the middle of its hub.
+CONNECTOR_PLATE = 7.0  # thickness of the bottom plate
+CONNECTOR_HUB_RADIUS = 19.8
+CONNECTOR_ARM = (
+    30.5,
+    37.5,
+    3.2,
+    5.0,
+)  # arm reach at the bottom and top, half width there
+CONNECTOR_LEG_RADII = (30.0, 37.5)  # inner and outer end of the triangular legs
+CONNECTOR_LEG_WIDTH = 8.4
+CONNECTOR_RING_Z = (
+    27.5,
+    34.5,
+    45.0,
+)  # bottom of the wide ring, of the narrow ring, top
+CONNECTOR_RING_RADII = (
+    37.5,
+    33.0,
+    25.0,
+)  # outside of the wide and the narrow ring, inside
+CONNECTOR_CABLE_HOLE = (
+    10.0,
+    6.7,
+    2.5,
+)  # radius, y of the middle, half width of the slot
+
+
+def connector_plate() -> Manifold:
+    """Round hub with six arms that flare up, the cable hole with its slot and the peg holes."""
+    reach0, reach1, half0, half1 = CONNECTOR_ARM
+    hub = Manifold.cylinder(CONNECTOR_PLATE, CONNECTOR_HUB_RADIUS, circular_segments=96)
+    arms = []
+    for k in range(6):
+        low = CrossSection(
+            [[(0, -half0), (reach0, -half0), (reach0, half0), (0, half0)]]
+        )
+        top = CrossSection(
+            [[(0, -half1), (reach1, -half1), (reach1, half1), (0, half1)]]
+        )
+        pair = [
+            Manifold.extrude(low, 0.01),
+            Manifold.extrude(top, 0.01).translate((0, 0, CONNECTOR_PLATE - 0.01)),
+        ]
+        arms.append(Manifold.batch_hull(pair).rotate((0, 0, 60.0 * k)))
+    plate = Manifold.batch_boolean([hub, *arms], 0)
+    radius, y, half = CONNECTOR_CABLE_HOLE
+    hole = CrossSection.circle(radius, 64).translate((0, y))
+    slot = CrossSection.square((2 * half, 40.0)).translate((-half, y))
+    plate -= Manifold.extrude(hole + slot, 3 * CONNECTOR_PLATE).translate(
+        (0, 0, -CONNECTOR_PLATE)
+    )
+    d = d_shape(PEG_WIDTH, PEG_LENGTH, PEG_FLAT_Y)
+    for x in (PEG_X, -PEG_X):
+        plate -= Manifold.extrude(d, 3 * CONNECTOR_PLATE).translate(
+            (x, 0, -CONNECTOR_PLATE)
+        )
+    return plate
+
+
+def connector_cage() -> Manifold:
+    """Six legs from the arm tips up to the ring that holds the shade, and the ring."""
+    z0, z1, z2 = CONNECTOR_RING_Z
+    outer, narrow, inner = CONNECTOR_RING_RADII
+    ring = Manifold.revolve(
+        CrossSection(
+            [
+                [
+                    (inner + 4.5, z0),
+                    (outer, z0),
+                    (outer, z1),
+                    (narrow, z1),
+                    (narrow, z2),
+                    (inner, z2),
+                    (inner, z1 - 1.5),
+                ]
+            ]
+        ),
+        96,
+    )
+    r0, r1 = CONNECTOR_LEG_RADII
+    half = CONNECTOR_LEG_WIDTH / 2
+    leg = CrossSection([[(r1, 0), (r0, half), (r0, -half)]])
+    leg = Manifold.extrude(leg, z0 - CONNECTOR_PLATE + 0.5).translate(
+        (0, 0, CONNECTOR_PLATE - 0.5)
+    )
+    legs = [leg.rotate((0, 0, 60.0 * k)) for k in range(6)]
+    return Manifold.batch_boolean([ring, *legs], 0)
+
+
+def connector_preview() -> Manifold:
+    """The stand-in connector and its two pegs, standing on the neck top (preview only)."""
+    peg = build_peg().translate((0, PEG_FLAT_Y + PEG_INSET, -PEG_OUT))
+    pegs = [peg.translate((x, 0, 0)) for x in (PEG_X, -PEG_X)]
+    connector = connector_plate() + connector_cage()
+    return Manifold.compose([connector, *pegs]).translate((0, 0, TOTAL_HEIGHT))
+
+
+def check_connector(parts: dict[str, Manifold], connector: Manifold) -> None:
+    """The connector must not overlap any part of the stand (the pegs sit in their holes)."""
+    if connector.is_empty():
+        raise ValueError("the connector is empty")
+    for name, part in parts.items():
+        overlap = (part ^ connector).volume()
+        if overlap > MIN_PIECE_VOLUME:
+            raise ValueError(f"the connector overlaps the {name} by {overlap:.1f} mm3")
+
+
 def drop_slivers(solid: Manifold) -> Manifold:
     """Remove the zero-volume specks that coincident surfaces leave behind in booleans."""
     pieces = [piece for piece in solid.decompose() if piece.volume() > MIN_PIECE_VOLUME]
@@ -725,6 +993,11 @@ def build() -> dict[str, Manifold]:
     return {name: drop_slivers(builder()) for name, builder in builders.items()}
 
 
+def on_bed(part: Manifold) -> Manifold:
+    """Move the part down or up until it sits on Z = 0 (Blender's meshes are 32 bit floats)."""
+    return part.translate((0, 0, -part.bounding_box()[2]))
+
+
 def print_orientation(parts: dict[str, Manifold]) -> dict[str, Manifold]:
     """Each part as it prints.
 
@@ -737,9 +1010,15 @@ def print_orientation(parts: dict[str, Manifold]) -> dict[str, Manifold]:
         "tummy": parts["tummy"].rotate((-90, 0, 0)).translate((0, 0, plane)),
         "foot-left": parts["foot-left"],
         "foot-right": parts["foot-right"],
-        "collar": parts["collar"].rotate((180, 0, 0)).translate((0, 0, TOTAL_HEIGHT)),
+        "collar": on_bed(parts["collar"].rotate((180, 0, 0))),
         "pack": parts["pack"],
+        "peg": print_peg(),
     }
+
+
+def plate_parts(printed: dict[str, Manifold]) -> list[Manifold]:
+    """Everything on the print plate: the parts and two pegs."""
+    return [*printed.values(), printed["peg"]]
 
 
 def narrowest_width(body: Manifold) -> float:
@@ -793,8 +1072,13 @@ def main() -> None:
     layers += [(parts["foot-left"], YELLOW), (parts["foot-right"], YELLOW)]
     layers += [(parts["collar"], TURQUOISE), (parts["pack"], PACK_WHITE)]
     write_colored_stl(layers, COMBINED_OUTPUT, "combined")
+    connector = connector_preview()
+    check_connector(parts, connector)
+    write_colored_stl(
+        [*layers, (connector, CONNECTOR_GREY)], PREVIEW_OUTPUT, "preview-with-connector"
+    )
     printed = print_orientation(parts)
-    plate = layout_on_plate(list(printed.values()), PLATE_GAP, columns=PLATE_COLUMNS)
+    plate = layout_on_plate(plate_parts(printed), PLATE_GAP, columns=PLATE_COLUMNS)
     assert_printable(plate)
     write_stl(plate, PLATE_OUTPUT, "penguin-lamp")
     for name, part in printed.items():
@@ -806,7 +1090,8 @@ def main() -> None:
         print(
             f"{name}: {d - a:.1f} x {e - b:.1f} x {f - c:.1f} mm, {part.volume() / 1000:.1f} cm3, area {part.surface_area() / 100:.0f} cm2"
         )
-    print(f"material about {material_grams(list(parts.values())):.0f} g")
+    pegs = [build_peg()] * 2
+    print(f"material about {material_grams([*parts.values(), *pegs]):.0f} g")
 
 
 if __name__ == "__main__":

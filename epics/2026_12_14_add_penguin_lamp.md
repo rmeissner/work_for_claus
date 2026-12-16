@@ -151,12 +151,60 @@ Depends on: phase 1.
 
 ### Phase 3: Lamp connection
 
-Depends on: phase 2 and the user's connection details. Blocked until then.
+Depends on: phase 2 (the approved body).
 
-Planned when the details are known: how the shade attaches on top, the lamp
-socket and switch, the cable path and hole, whether the body becomes hollow,
-and whether the hat stays. This section of the plan is updated in its own PR
-before the phase starts, if the change is larger than one phase.
+The lampshade (the penguin's head) screws onto a third-party "Loopy Lamp"
+connector (MH001 kit). The connector stands on the neck top; its round hub
+(39 mm) sits in the middle of the neck, held by two small D-shaped pegs. A USB
+LED kit (cable, inline switch, USB plug) runs from the shade down through the
+body. The connector files are third-party and are not committed; they are only
+used to measure and to check the fit.
+
+- `models/penguin-lamp/generate.py`:
+  - **Scale:** one `SCALE` constant (40 / 35) multiplies the shape and layout
+    dimensions, so the neck is 40 mm wide (95 mm high, 95 mm wide at the
+    flippers). Fit and print dimensions stay as they are (pins, holes,
+    clearances, gaps, engraving depth, flap thickness, bevels). The check for
+    the neck width becomes 40 mm.
+  - **Seat:** the neck top is one flat face (body, tummy and collar are flush
+    there; neither the collar nor the tummy reaches onto the hub).
+  - **Peg holes:** two D-shaped holes in the body, the same size as the
+    connector's holes and those of the Loopy Lamp bodies (5.2 x 8.67 mm, as
+    measured; a test print with 0.15 mm more was too loose), 28 mm apart, flat side to the front, 5 mm deep, at the
+    connector's positions (the peg line is 2.5 mm behind the hub middle).
+  - **Cable channel:** a rounded square (like the Loopy Lamp bodies: 22 mm
+    deep, 7.3 mm in front of and 14.8 mm behind the peg line) straight down
+    through the body to the underside, so it prints vertically without
+    supports. It is 19.6 mm wide instead of 20 mm: that leaves 1.6 mm of wall
+    to the peg holes, and the connector's 20 mm cable hole overhangs the
+    channel by 0.2 mm per side, which does not matter for the cable.
+  - **Feet:** the feet are cut away around the channel opening (channel plus
+    1 mm), behind the toes, so the cable, switch and plug can pass out of the
+    bottom and the feet look the same from the front.
+  - **Groove:** a 3 mm wide, 3.5 mm high groove in the underside runs from the
+    channel to the back edge, so the cable lies flat and leaves at the back.
+    Its flat roof is a short bridge that `assert_supported` accepts.
+  - Scaling moves where the layers fall, and two spots that passed the
+    support check by luck no longer do: the hole for the pack pin gets a
+    45 degree roof, and the tummy pins are placed so that the tip of their V
+    starts on a layer.
+- `models/penguin-lamp/project.json`: version "1.1", description with the
+  connector, the cable channel, the peg holes, the new size and material
+  estimate. All STL files are regenerated.
+- **Pegs:** our own D-shaped peg (5.0 x 8.4 x 10 mm, 0.5 mm chamfers at both
+  ends) as a build part `part-peg.stl`, two of them on the print plate. It fits
+  the connector's holes and the peg holes in the neck (both 5.2 x 8.67 mm), and
+  prints lying on its flat side without supports.
+- `models/penguin-lamp/preview-with-connector.stl`: the colored assembled
+  stand plus a simplified stand-in of the connector and its pegs in grey, built
+  in `generate.py` from measured sizes (the third-party meshes stay out of the
+  repository); preview only, it must not overlap the stand.
+- **Verification** (a scratch script, not committed, as it needs the connector
+  files): place the connector with its hub in the middle of the neck, the
+  pegs in the holes; the pegs do not overlap the body, the connector rests on
+  the neck top without overlap, and the minimum wall around the channel is
+  1.6 mm. The PR shows renders from the front, back and below, and one with
+  the connector and pegs placed on top.
 
 ### Phase 4: Remove the plan
 
