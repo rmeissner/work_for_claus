@@ -1,7 +1,7 @@
 {
   "name": "Penguin lamp",
-  "version": "1.1",
-  "description": "Cute chibi penguin that is the stand of a table lamp: the lampshade is its head and screws onto a \"Loopy Lamp\" MH001 connector on the flat neck, with the cable of a \"001\" USB LED kit (switch and USB plug) running down a channel through the body and out at the back. The connector and the LED kit are not included.\nSize: 95 mm high, 95 x 68 mm wide and deep (flippers and medic pack), neck 40 mm. Material: about 139 g of PLA (1.6 mm shell, 15% infill).\nParts: black body, white tummy, two yellow feet, turquoise collar, white medic pack, and two pegs (print 2). The print plate holds all of them (189 x 167 mm).\nPrint: PLA, 0.2 mm layers, about 15% infill, no supports. Body and pack upright, tummy on its back, feet flat, collar upside down, pegs lying on their flat side. Paint the engraved chevrons and the cross.\nAssembly: glue the parts together with the 3 mm pins (tummy into its pocket, feet under the body, pack on the right side), slide the collar over the neck. Pull the LED cable (plug first) down the channel and out under the body, push the pegs into the neck holes and the connector, press the connector onto the neck, then screw the shade on.\nThe \"Assembled with connector\" file is only a preview with an approximate stand-in of the connector, not for printing.",
+  "version": "1.2",
+  "description": "Cute chibi penguin that is the stand of a table lamp: the lampshade is its head and screws onto a \"Loopy Lamp\" MH001 connector on the flat neck, with the cable of a \"001\" USB LED kit (switch and USB plug) running down a channel through the body and out at the back. The connector and the LED kit are not included.\nSize: 95 mm high, 95 x 81 mm wide and deep (flippers, medic pack and tail), neck 40 mm. Material: about 142 g of PLA (1.6 mm shell, 15% infill).\nParts: black body, white tummy, two yellow feet, turquoise collar, white medic pack, black funnel-shaped tail, and two pegs (print 2). The print plate holds all of them (189 x 187 mm).\nPrint: PLA, 0.2 mm layers, about 15% infill, no supports. Body and pack upright, tummy on its back, feet flat, collar upside down, pegs lying on their flat side, tail on its flat underside. Paint the engraved chevrons and the cross.\nAssembly: glue the parts together with the 3 mm pins (tummy into its pocket, feet under the body, pack on the right side), slide the collar over the neck. Pull the LED cable (plug first) down the channel and out under the body, push the pegs into the neck holes and the connector, press the connector onto the neck, then screw the shade on. Last, glue the tail's key into the small groove under the back of the body (its wide end sits against the lower back); the cable runs down the channel, out between the feet and under the tail in its channel, out of the opening at its tip. The tail stops the lamp from tipping backwards.\nThe \"Assembled with connector\" file is only a preview with an approximate stand-in of the connector, not for printing.",
   "files": [
     {
       "file": "combined.stl",
@@ -42,6 +42,10 @@
     {
       "file": "part-peg.stl",
       "name": "Peg (print 2)"
+    },
+    {
+      "file": "part-tail.stl",
+      "name": "Tail"
     }
   ]
 }

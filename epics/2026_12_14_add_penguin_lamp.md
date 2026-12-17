@@ -24,7 +24,9 @@ Steps:
    assembled preview.
 3. Add the lamp connection (shade mount, socket, cable path) from the user's
    details. Blocked until the user shares them.
-4. Remove this plan.
+4. Add a tail that keeps the lamp from tipping over backwards and carries the
+   cable out.
+5. Remove this plan.
 
 ---
 
@@ -206,9 +208,47 @@ used to measure and to check the fit.
   1.6 mm. The PR shows renders from the front, back and below, and one with
   the connector and pegs placed on top.
 
-### Phase 4: Remove the plan
+### Phase 4: Tail
 
-Depends on: phase 3. Deletes this file.
+Depends on: phase 3.
+
+The stand rests on the two feet and the medic pack, and its balance point is
+only 19 mm in front of the back edge of that support, so a push from the front
+tips it over backwards. A separate tail, like a penguin's, extends the support
+to the back and carries the cable out.
+
+- `models/penguin-lamp/generate.py`: `build_tail`, built from the finished
+  body, so none of the existing parts change.
+  - **Shape:** a funnel: the lower cone of a spinning top (a solid of
+    revolution with a concave tractrix profile), cut in half along its axis.
+    The axis starts at the bottom of the body, where the underside begins to
+    rise, and runs back and down at about 11.6 degrees to touch the table about
+    12 mm behind the back of the body. The half disc at the root (17 mm radius)
+    sits against the lower back; the profile narrows with a big flare to a neck
+    of 4.8 mm radius. The flat cut face is the underside, the curved half is
+    the top, symmetric left and right. The root continues into the body and is
+    trimmed by it (0.1 mm glue gap) and by the feet (0.2 mm). No wings or
+    fillets.
+  - **Fit:** it is glued on. A key (rib) on the root, 2.8 mm wide and 0.2 mm
+    below the roof of the small groove (3.0 x 3.5 mm), slides into that groove
+    from below and runs from just behind the channel to the back edge. The
+    body is not changed.
+  - **Cable:** the key fills the groove, so the cable comes down the channel,
+    out between the feet, runs under the tail and into an arched channel 3.5 mm
+    wide in the flat face, along the axis to the neck, where it ends as an
+    arched opening with a wall of at least 1 mm.
+  - **Print:** on its flat underside (rotated by the angle of the axis): the
+    half cone needs no supports, and the roof of the channel is an arch of two
+    steep slopes.
+  - The tail joins `combined.stl`, the preview and the print plate; the
+    generator checks that it overlaps no other part and prints the balance
+    point and its distance to the edge of the support before and after.
+- `models/penguin-lamp/project.json`: version "1.2", the tail in the parts
+  and the assembly, new material estimate.
+
+### Phase 5: Remove the plan
+
+Depends on: phase 4. Deletes this file.
 
 ---
 
