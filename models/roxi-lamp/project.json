@@ -1,11 +1,15 @@
 {
   "name": "Roxi lamp",
-  "version": "0.2",
-  "description": "Roxi, the red one-eyed plush monster, as the stand of a table lamp: the lampshade sits on its head on a \"Loopy Lamp\" MH001 connector, with the cable of a \"001\" USB LED kit running down a channel through the body and out at the back. The connector and the LED kit are not included.\nWork in progress: this is the body only. The eye, tongue, ears and arms follow.\nSize: 110 mm high, 88 x 78 mm wide and deep (with the legs). Material: about 168 g of PLA (1.6 mm shell, 15% infill).\nPrint the body upright on its flat underside and two pegs lying on their flat side, PLA, 0.2 mm layers, no supports. Color the engraved mouth and crossed eye with a pen.",
+  "version": "1.0",
+  "description": "Roxi, the red one-eyed plush monster, as the stand of a table lamp: the lampshade sits on its head on a \"Loopy Lamp\" MH001 connector, with the cable of a \"001\" USB LED kit (switch and USB plug) running down a channel through the body and out at the back. The connector and the LED kit are not included.\nSize: 110 mm high to the top of the head, 139 x 78 mm wide and deep with the ears and arms, body 88 mm wide. Material: about 197 g of PLA (1.6 mm shell, 15% infill).\nParts: red body, two ears (soft clubs: thin under the lampshade, with a thick bulky end that is glued to the side of the head at mouth height), two arms (one soft tube each, thicker at the hand), white eye (flat disc with its pin on the back), light pink tongue, a pin (print 4, for the arms) and two pegs (print 2). The print plate holds all of them (174 x 131 mm).\nPrint: PLA, 0.2 mm layers, about 15% infill, no supports. Body upright, ears standing on their bulky end, arms lying on the flat side that goes against the body, eye face down on the bed with its pin up, tongue face down, pins and pegs lying on their flat side. Color the engraved mouth, crossed eye, pupil and eye outline with a pen.\nAssembly: glue the ears on with their pins (only the bulky end touches the head), the arms with a pin each into the holes in their flat side, the tongue's key into the slot below the mouth, and the eye, with the pin on its back, into the round pocket on the left of the face (the pins are 3.4 mm thick, a snug press fit in the 3.4 mm holes of the body and the 3.3 mm holes of the arms; each loose pin goes 3 mm into the body and 2 mm into the arm). The ears have the same 3.4 mm pins. Pull the LED cable (plug first) down the channel and out under the body through the groove, push the pegs into the head holes and the connector, press the connector onto the head, then screw the shade on. The cable leaves at the back, under the body.\nThe \"Assembled with connector\" file is only a preview with approximate stand-ins of the connector and the lampshade (a bell 150 mm wide at the rim, hanging 15 mm below the connector base, so it covers the top third of the eyes), not for printing; the black fill of the engravings shows in the previews only.",
   "files": [
     {
       "file": "combined.stl",
       "name": "Assembled lamp stand"
+    },
+    {
+      "file": "preview-with-connector.stl",
+      "name": "Assembled with connector and shade (preview)"
     },
     {
       "file": "roxi-lamp.stl",
@@ -14,6 +18,34 @@
     {
       "file": "part-body.stl",
       "name": "Body"
+    },
+    {
+      "file": "part-ear-left.stl",
+      "name": "Ear, left in a front view"
+    },
+    {
+      "file": "part-ear-right.stl",
+      "name": "Ear, right in a front view"
+    },
+    {
+      "file": "part-arm-left.stl",
+      "name": "Arm, left in a front view"
+    },
+    {
+      "file": "part-arm-right.stl",
+      "name": "Arm, right in a front view"
+    },
+    {
+      "file": "part-eye.stl",
+      "name": "Eye"
+    },
+    {
+      "file": "part-pin.stl",
+      "name": "Pin (print 4)"
+    },
+    {
+      "file": "part-tongue.stl",
+      "name": "Tongue"
     },
     {
       "file": "part-peg.stl",
