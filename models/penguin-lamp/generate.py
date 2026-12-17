@@ -26,7 +26,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 import bpy
-from manifold3d import CrossSection, JoinType, Manifold
+import numpy as np
+from manifold3d import CrossSection, JoinType, Manifold, OpType
 from stlkit import (
     assert_printable,
     assert_supported,
@@ -195,6 +196,23 @@ CHANNEL_CORNERS = (5.0, 1.0)  # radius at the back and at the front
 CABLE_GROOVE = (3.0, 3.5)  # width and height of the groove from the channel to the back
 FEET_CLEARANCE = 1.0  # the feet are cut this far away from the channel opening
 
+# Tail: a separate part, glued to the lower back of the body, that extends the support
+# to the back so the lamp does not tip over backwards. In side view it starts at the
+# bottom of the body, covers the 45 degree rise of the underside at the back and sweeps
+# out and down, along a curve, into a short, pointed tail that rests on the table with
+# its tip. A rib on its root slides into the small groove of the body (the key, to be
+# glued). The cable comes down the channel, out between the feet and runs in a cut along
+# the underside of the tail to the tip.
+TAIL_ROOT_RADIUS = 17.0  # of the half disc at the root, against the back
+TAIL_TIP_RADIUS = 4.8  # of the half circle at the neck, around the cable opening
+TAIL_TIP_Y = 45.7  # where the axis ends on the table, behind the body
+TAIL_SEGMENTS = 64  # around the axis
+TAIL_STEPS = 48  # along the axis
+TAIL_BODY_GAP = 0.1  # between the tail and the body, for the glue
+TAIL_FEET_GAP = 0.2  # and between the tail and the feet
+TAIL_RIB_GAP = 0.2  # the rib stays this far below the roof of the groove
+TAIL_CABLE_CUT = (3.5, 1.3)  # width and wall height of the cable channel (a gable roof)
+
 PLATE_GAP = 6.0
 PLATE_COLUMNS = 3
 
@@ -223,6 +241,7 @@ PART_FILES = {
     "collar": "part-collar.stl",
     "pack": "part-medic-pack.stl",
     "peg": "part-peg.stl",
+    "tail": "part-tail.stl",
 }
 
 Vec = tuple[float, float, float]
@@ -972,6 +991,101 @@ def check_connector(parts: dict[str, Manifold], connector: Manifold) -> None:
             raise ValueError(f"the connector overlaps the {name} by {overlap:.1f} mm3")
 
 
+def groove_exit_y(body: Manifold) -> float:
+    """Y where the small groove in the underside leaves the body at the back."""
+    roof = FEET_HEIGHT + W_HEIGHT + CABLE_GROOVE[1]
+    beside = CrossSection.square((0.1, 100.0)).translate((2.0, CHANNEL_Y[1]))
+    return (body.slice(roof - 0.05) ^ beside).bounds()[3]
+
+
+def tail_funnel(start_y: float, parts: dict[str, Manifold]) -> Manifold:
+    """Half of the lower cone of a spinning top, with the channel for the cable.
+
+    A solid of revolution whose profile is a tractrix (concave, a big flare at the
+    root and a long thin neck), cut in half along its axis. The axis starts at the
+    bottom of the body (where the underside rises) and runs back and down to touch the
+    table at TAIL_TIP_Y. The flat face of the half, with the channel in it, is the
+    underside. In front of the root disc it continues as a half cylinder.
+    """
+    start = np.array([start_y, FEET_HEIGHT])
+    end = np.array([TAIL_TIP_Y, 0.0])
+    axis_length = float(np.linalg.norm(end - start))
+    angle = tail_axis(parts["body"])[1]
+    a = TAIL_ROOT_RADIUS
+    s_end = math.acosh(a / TAIL_TIP_RADIUS)
+    s = np.linspace(0.0, s_end, TAIL_STEPS)
+    radius = a / np.cosh(s)
+    along = a * (s - np.tanh(s))
+    along *= axis_length / along[-1]
+    front = 30.0
+    outline = [(0.0, -front), (a, -front)]
+    outline += [(float(r), float(y)) for r, y in zip(radius, along, strict=True)]
+    outline.append((0.0, float(along[-1])))
+    cone = Manifold.revolve(CrossSection([outline]), TAIL_SEGMENTS)
+    cone = cone ^ Manifold.cube((100.0, 100.0, 300.0), center=False).translate(
+        (-50.0, -100.0, -100.0)
+    )
+    # The channel for the cable in the flat face: an arch of two 45 degree slopes.
+    width, wall = TAIL_CABLE_CUT
+    half = width / 2
+    arch = CrossSection(
+        [
+            [
+                (-half, 5.0),
+                (-half, -wall),
+                (0.0, -wall - 1.4 * half),
+                (half, -wall),
+                (half, 5.0),
+            ]
+        ]
+    )
+    cone -= Manifold.extrude(arch, axis_length + 40.0).translate((0, 0, -front - 10.0))
+    cone = cone.rotate((-(90.0 + angle), 0, 0))
+    cone = cone.translate((0.0, float(start[0]), float(start[1])))
+    return cone ^ Manifold.cube((100.0, 200.0, 50.0), center=False).translate(
+        (-50.0, start_y, 0.0)
+    )
+
+
+def build_tail(parts: dict[str, Manifold]) -> Manifold:
+    """The tail in its assembled position, from the body and the feet.
+
+    A funnel (see tail_funnel) that sits against the lower back of the body and touches
+    the table with its tip. The rib is the part of the funnel that fills the small
+    groove of the body.
+    """
+    body = parts["body"]
+    roof = FEET_HEIGHT + W_HEIGHT + CABLE_GROOVE[1]
+    exit_y = groove_exit_y(body)
+    tail = tail_funnel(tail_axis(body)[0], parts)
+    feet = [parts["foot-left"].project(), parts["foot-right"].project()]
+    for foot in feet:
+        tail -= Manifold.extrude(foot.offset(TAIL_FEET_GAP, JoinType.Round, 64), 30.0)
+    # The rib: what fills the small groove of the body, a little narrower and lower.
+    rib_top = roof - TAIL_RIB_GAP
+    tail -= Manifold.cube((10.0, exit_y, 10.0), center=False).translate(
+        (-5.0, 0.0, rib_top)
+    )
+    gap = TAIL_BODY_GAP
+    for shift in ((gap, 0, 0), (-gap, 0, 0), (0, gap, 0), (0, 0, -gap)):
+        tail -= body.translate(shift)
+    return tail
+
+
+def tail_axis(body: Manifold) -> tuple[float, float]:
+    """Where the axis of the tail starts (Y, at the height of the bottom of the body)
+    and its angle down to the table, in degrees."""
+    roof = FEET_HEIGHT + W_HEIGHT + CABLE_GROOVE[1]
+    start_y = groove_exit_y(body) - (roof - FEET_HEIGHT)
+    return start_y, math.degrees(math.atan2(FEET_HEIGHT, TAIL_TIP_Y - start_y))
+
+
+def tail_print_orientation(parts: dict[str, Manifold]) -> Manifold:
+    """The tail on its flat underside, which is tilted in the assembly."""
+    angle = tail_axis(parts["body"])[1]
+    return on_bed(parts["tail"].rotate((angle, 0, 0)))
+
+
 def drop_slivers(solid: Manifold) -> Manifold:
     """Remove the zero-volume specks that coincident surfaces leave behind in booleans."""
     pieces = [piece for piece in solid.decompose() if piece.volume() > MIN_PIECE_VOLUME]
@@ -990,7 +1104,9 @@ def build() -> dict[str, Manifold]:
         "collar": build_collar,
         "pack": build_pack,
     }
-    return {name: drop_slivers(builder()) for name, builder in builders.items()}
+    parts = {name: drop_slivers(builder()) for name, builder in builders.items()}
+    parts["tail"] = drop_slivers(build_tail(parts))
+    return parts
 
 
 def on_bed(part: Manifold) -> Manifold:
@@ -1013,6 +1129,7 @@ def print_orientation(parts: dict[str, Manifold]) -> dict[str, Manifold]:
         "collar": on_bed(parts["collar"].rotate((180, 0, 0))),
         "pack": parts["pack"],
         "peg": print_peg(),
+        "tail": tail_print_orientation(parts),
     }
 
 
@@ -1038,6 +1155,55 @@ def material_grams(parts: list[Manifold]) -> float:
         shell = min(part.surface_area() * SHELL, part.volume())
         total += shell + INFILL * (part.volume() - shell)
     return total / 1000 * PLA_DENSITY
+
+
+STAND_PARTS = ("body", "tummy", "foot-left", "foot-right", "collar", "pack")
+
+
+def balance_point(parts: dict[str, Manifold]) -> tuple[float, float]:
+    """XY of the center of mass of the stand (without the tail), as if it were solid."""
+    total, cx, cy = 0.0, 0.0, 0.0
+    for name in STAND_PARTS:
+        mesh = parts[name].to_mesh()
+        v = mesh.vert_properties[:, :3].astype(float)
+        a, b, c = (v[mesh.tri_verts[:, i]] for i in range(3))
+        volume = (
+            np.einsum("ij,ij->i", a, np.cross(b, c)) / 6
+        )  # tetrahedra to the origin
+        center = (a + b + c) / 4
+        total += volume.sum()
+        cx += (volume * center[:, 0]).sum()
+        cy += (volume * center[:, 1]).sum()
+    return cx / total, cy / total
+
+
+def support_edges(
+    parts: dict[str, Manifold], names: list[str], point: tuple[float, float]
+) -> dict[str, float]:
+    """Distance from ``point`` to the edge of the support polygon in each direction.
+
+    The support polygon is the hull of everything that touches the table.
+    """
+    touching = [parts[name].slice(0.05) for name in names]
+    hull = CrossSection.batch_boolean(touching, OpType.Add).hull()
+    x, y = point
+    far = 500.0
+    lines = {
+        "front": CrossSection.square((0.02, far)).translate((x - 0.01, -far)),
+        "back": CrossSection.square((0.02, far)).translate((x - 0.01, 0.0)),
+        "left": CrossSection.square((far, 0.02)).translate((-far, y - 0.01)),
+        "right": CrossSection.square((far, 0.02)).translate((0.0, y - 0.01)),
+    }
+    edges = {}
+    for side, line in lines.items():
+        x0, y0, x1, y1 = (hull ^ line).bounds()
+        edges[side] = {
+            "front": y - y0,
+            "back": y1 - y,
+            "left": x - x0,
+            "right": x1 - x,
+        }[side]
+    return edges
 
 
 def check(parts: dict[str, Manifold]) -> None:
@@ -1071,6 +1237,7 @@ def main() -> None:
     layers = [(parts["body"], BLACK), (parts["tummy"], WHITE)]
     layers += [(parts["foot-left"], YELLOW), (parts["foot-right"], YELLOW)]
     layers += [(parts["collar"], TURQUOISE), (parts["pack"], PACK_WHITE)]
+    layers += [(parts["tail"], BLACK)]
     write_colored_stl(layers, COMBINED_OUTPUT, "combined")
     connector = connector_preview()
     check_connector(parts, connector)
@@ -1090,6 +1257,15 @@ def main() -> None:
         print(
             f"{name}: {d - a:.1f} x {e - b:.1f} x {f - c:.1f} mm, {part.volume() / 1000:.1f} cm3, area {part.surface_area() / 100:.0f} cm2"
         )
+    point = balance_point(parts)
+    print(f"balance point x = {point[0]:.1f}, y = {point[1]:.1f} mm")
+    for label, names in (
+        ("without the tail", ["foot-left", "foot-right", "pack"]),
+        ("with the tail", ["foot-left", "foot-right", "pack", "tail"]),
+    ):
+        edges = support_edges(parts, names, point)
+        text = ", ".join(f"{side} {d:.1f}" for side, d in edges.items())
+        print(f"balance point to the edge of the support, {label}: {text} mm")
     pegs = [build_peg()] * 2
     print(f"material about {material_grams([*parts.values(), *pegs]):.0f} g")
 
