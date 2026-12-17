@@ -108,6 +108,7 @@ describe('App', () => {
       'Glider',
       'Klemmbaustein 2 x 4',
       'Meissner wall',
+      'Penguin lamp',
       'Pyramid',
       'RPS Flag Hunt',
       'Star Destroyer',
