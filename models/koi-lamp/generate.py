@@ -22,6 +22,7 @@ import time
 from collections.abc import Callable
 from itertools import pairwise
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
@@ -133,11 +134,8 @@ PINK, WHITE, DARK = (240, 130, 160), (245, 245, 245), (50, 20, 40)
 CONNECTOR_GREY, SHADE_GREY = (150, 150, 150), (210, 210, 215)
 
 DIRECTORY = Path(__file__).parent
-EYE_OUTPUTS = (DIRECTORY / "part-eye-left.stl", DIRECTORY / "part-eye-right.stl")
 COMBINED_OUTPUT = DIRECTORY / "combined.stl"
 PREVIEW_OUTPUT = DIRECTORY / "preview-with-connector.stl"
-BODY_OUTPUT = DIRECTORY / "part-body.stl"
-PEG_OUTPUT = DIRECTORY / "part-peg.stl"
 PLATE_OUTPUT = DIRECTORY / "koi-lamp.stl"
 PLATE_GAP = 6.0
 
@@ -318,6 +316,8 @@ def scale_strokes() -> list:
     outline = fin_outline().offset(FIN_MARGIN, JoinType.Round)
     gill_z, gill_u = zip(*[(z, u) for u, z in GILL], strict=True)
 
+    avoid = keepout()
+
     def free(angle: float, z: float) -> bool:
         u = abs((angle + 90 + 180) % 360 - 180)
         behind = u > np.interp(z, gill_z, gill_u) + 4.0  # about 2 mm clear of the line
@@ -325,6 +325,7 @@ def scale_strokes() -> list:
             z <= SCALE_TOP
             and (z >= HEAD_TOP or behind)
             and not near_fin(angle, z, outline)
+            and all(distance(r, angle, z) > MIN_MATERIAL + 1.6 for r in avoid)
         )
 
     strokes, row, z = [], 0, GILL[0][1] + 8.0
@@ -332,6 +333,7 @@ def scale_strokes() -> list:
         a = (
             math.pi * radius(z) / SCALES_PER_ROW * SCALE_FILL
         )  # half the width of a scale
+        paths = []
         for k in range(SCALES_PER_ROW):
             centre = 360 * (k + 0.5 * (row % 2)) / SCALES_PER_ROW
             path = []
@@ -339,11 +341,328 @@ def scale_strokes() -> list:
                 c, s = math.cos(math.radians(phi)), math.sin(math.radians(phi))
                 zz = z + a * s
                 path.append((centre + math.degrees(a * c / radius(zz)), zz))
-            if all(free(*pt) for pt in path):
+            mids = [
+                ((a0 + a1) / 2, (z0 + z1) / 2) for (a0, z0), (a1, z1) in pairwise(path)
+            ]
+            paths.append(path if all(free(*pt) for pt in (*path, *mids)) else None)
+        for k, path in enumerate(paths):  # a lone scale between stamps is left out
+            if path and (paths[k - 1] or paths[(k + 1) % SCALES_PER_ROW]):
                 strokes += stamp(path, body_point)
         z += 0.8 * a  # the tips of a row reach the bottoms of the next
         row += 1
     return strokes
+
+
+# Stamped motifs: line drawings of five travel photos (a tour bus, a tower, a torii gate, a
+# castle and a pagoda) and a few sakura blossoms. A motif is a list of strokes
+# ``(floor radius, [(x, y), ...])`` in millimeters on the surface, around its middle (x to
+# the right seen from outside, y up). A stroke is 2 * floor wide at the bottom and
+# 2 * (floor + depth) at the surface. The keep-out zone of a motif follows its strokes:
+# scales keep MIN_MATERIAL of material from them, and no stroke leaves a thin ridge.
+MIN_MATERIAL = 1.2  # material left between two stamps
+MOTIF_GAP = 2.0  # clear space between two motifs
+MIN_SLIVER = (
+    2.5  # mm2 of material thinner than MIN_MATERIAL that is tolerated (acute tips)
+)
+MOTIF_BOTTOM = 58.0  # motifs stay above the gill line and the eye pockets
+
+
+class Motif(NamedTuple):
+    """Strokes around the point (``angle``, ``z``) of the body, and the segments of their
+    middle lines (``a`` to ``b``, ``w`` the half width at the surface) for the distances."""
+
+    name: str
+    angle: float
+    z: float
+    strokes: list
+    a: np.ndarray
+    b: np.ndarray
+    w: np.ndarray
+    bottom: float = MOTIF_BOTTOM
+
+
+def motif(
+    name: str, angle: float, z: float, strokes: list, bottom: float = MOTIF_BOTTOM
+) -> Motif:
+    a, b, w = [], [], []
+    for floor, pts in strokes:
+        pts = dense(pts, 1.5)
+        for p, q in pairwise(pts) if len(pts) > 1 else [(pts[0], pts[0])]:
+            a.append(p)
+            b.append(q)
+            w.append(floor + STAMP_DEPTH)
+    return Motif(name, angle, z, strokes, np.array(a), np.array(b), np.array(w), bottom)
+
+
+def distance(m: Motif, angle: float, z: float) -> float:
+    """Distance from the edge of the strokes of ``m`` (negative inside) along the surface."""
+    x = math.radians((angle - m.angle + 180) % 360 - 180) * radius(z)
+    p = np.array([x, z - m.z])
+    ab = m.b - m.a
+    t = np.clip(((p - m.a) * ab).sum(1) / np.maximum((ab**2).sum(1), 1e-9), 0, 1)
+    return float((np.hypot(*(p - m.a - t[:, None] * ab).T) - m.w).min())
+
+
+def on_body(m: Motif, pts: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Points (x, y) around the middle of ``m`` as (angle, z) on the body."""
+    return [
+        (m.angle + math.degrees(x / radius(m.z + y)), m.z + y) for x, y in pts
+    ]  # fmt: skip
+
+
+def dense(pts: list[tuple[float, float]], step: float) -> list[tuple[float, float]]:
+    """``pts`` with points added so that no two are further apart than ``step``."""
+    out = [pts[0]]
+    for (x0, y0), (x1, y1) in pairwise(pts):
+        n = math.ceil(math.hypot(x1 - x0, y1 - y0) / step)
+        out += [
+            (x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n) for i in range(1, n + 1)
+        ]
+    return out
+
+
+def arc(cx, cy, rx, ry, a0, a1, n=24) -> list[tuple[float, float]]:
+    t = np.radians(np.linspace(a0, a1, n))
+    return list(zip(cx + rx * np.cos(t), cy + ry * np.sin(t), strict=True))
+
+
+def symmetric(half: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """The left half of a symmetric path (ending at the middle line or short of it) and
+    its mirror image: one path from the left to the right."""
+    return [*half, *((-x, y) for x, y in reversed(half))]
+
+
+THIN, THICK = STAMP_FLOOR / 2, 0.8
+
+
+def torii() -> list:
+    kasagi = symmetric([(-12.2, 10.2), (-9.5, 8.4), (-4.5, 7.6)])  # the curved top beam
+    return [
+        (THICK, kasagi),
+        (THIN, [(-8.6, 2.6), (8.6, 2.6)]),  # the straight lower beam
+        (THICK, [(-7.6, 7.9), (-8.4, -10.5)]),  # the posts
+        (THICK, [(7.6, 7.9), (8.4, -10.5)]),
+        (THIN, [(0, 7.4), (0, 2.6)]),  # the centre strut
+    ]
+
+
+def tier(y: float, eave: float, wall: float, rise: float = 5.0) -> list:
+    """A roof with upturned eaves at height ``y``, the slope up to the wall above it."""
+    tip = [(-eave, y + 2.4), (-eave + 1.6, y + 0.4), (-eave + 4.0, y)]
+    return [
+        (THIN, symmetric(tip)),
+        (THIN, [(-eave, y + 2.4), (-wall, y + rise)]),
+        (THIN, [(eave, y + 2.4), (wall, y + rise)]),
+    ]
+
+
+def castle() -> list:
+    """Osaka Castle: a stone base and four roofs, each with a gable and upturned eaves."""
+    strokes = [
+        (THIN, [(-18, -20), (18, -20), (15, -15.2), (-15, -15.2), (-18, -20)]),
+        (THIN, [(-12, -15.2), (-12, -9.5)]),  # the lowest wall
+        (THIN, [(12, -15.2), (12, -9.5)]),
+    ]
+    roofs = ((-9.5, 18.5, 9.5), (-1.5, 15.5, 7.0), (6.5, 12.5, 4.7))
+    for (y, eave, wall), (y_up, _, _) in pairwise((*roofs, (15, 0, 0))):
+        strokes += tier(y, eave, wall)
+        strokes += [(THIN, [(-wall, y + 5), (-wall, y_up)])]
+        strokes += [(THIN, [(wall, y + 5), (wall, y_up)])]
+    for y, half, rise in (
+        (-9.5, 8.0, 5.4),
+        (-1.5, 6.4, 5.4),
+        (6.5, 3.2, 3.4),
+    ):  # a gable on each roof
+        strokes.append((THIN, [(-half, y), (0, y + rise), (half, y)]))
+    strokes += [
+        (THIN, symmetric([(-9.0, 17.4), (-7.4, 15.4), (-4.0, 15.0)])),
+        (THIN, [(-9.0, 17.4), (0, 21.6), (9.0, 17.4)]),  # the top roof is a big gable
+        (THIN, [(0, 21.6), (0, 24.4)]),  # the golden ornament
+    ]
+    return strokes
+
+
+def pagoda() -> list:
+    """Kiyomizu-dera: three roofs of equal weight with upturned eaves and a ringed spire."""
+    strokes = [(THIN, [(-10, -17), (10, -17)]), (THIN, [(-8.5, -17), (-8.5, -11.5)]),
+               (THIN, [(8.5, -17), (8.5, -11.5)])]  # fmt: skip
+    for y, eave, wall, y_up in ((-11.5, 12, 6.5, -3), (-3, 10, 5.5, 5.5)):
+        strokes += tier(y, eave, wall, 4.4)
+        strokes += [(THIN, [(-wall, y + 4.4), (-wall, y_up)])]
+        strokes += [(THIN, [(wall, y + 4.4), (wall, y_up)])]
+    strokes += [
+        (THIN, symmetric([(-8.5, 7.9), (-7.0, 5.9), (-3.5, 5.5)])),
+        (THIN, [(-8.5, 7.9), (0, 12.5), (8.5, 7.9)]),
+        (THIN, [(0, 12.5), (0, 21.5)]),  # the spire with two rings
+        (THIN, [(-2.4, 15.6), (2.4, 15.6)]),
+        (THIN, [(-2.4, 19.6), (2.4, 19.6)]),
+    ]
+    return strokes
+
+
+def lettering() -> list:
+    """ "F", a heart and "R" in bold strokes, 7.1 mm high between the middle lines."""
+    heart = [
+        (0.21 * 16 * math.sin(t) ** 3,
+         0.21 * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) + 0.3)
+        for t in np.linspace(0, 2 * math.pi, 49)
+    ]  # fmt: skip
+    top, bottom, f, r = 3.55, -3.55, -11.6, 7.6
+    mid = top - 4.3  # the bars and the bowl keep MIN_MATERIAL between them
+    return [
+        (THIN, [(f, bottom), (f, top)]),  # F
+        (THIN, [(f, top), (f + 4.1, top)]),
+        (THIN, [(f, mid), (f + 3.2, mid)]),
+        (THIN, heart),  # filled: a few strokes inside the outline
+        *[
+            (THIN, [(k * x, k * (y - 0.3) + 0.3) for x, y in heart])
+            for k in (0.75, 0.5, 0.25)
+        ],
+        (THIN, [(r, bottom), (r, top)]),  # R
+        (
+            THIN,
+            [
+                (r, top),
+                (r + 2.0, top),
+                *arc(r + 2.0, top - 2.15, 2.2, 2.15, 90, -90, 12),
+                (r, mid),
+            ],
+        ),
+        (THIN, [(r + 1.8, mid), (r + 4.4, bottom)]),
+    ]
+
+
+MONOGRAM_Z = 13.0  # on the lower back, above the notch and the bead of the mouth
+MONOGRAM_BOTTOM = LIP_RADIUS * 2 + 2.0  # clear of the bead of the lip and the notch
+
+
+def sakura(turn: float, size: float) -> list:
+    """Five round petals around a heart; ``turn`` in degrees, ``size`` 1 is 11.6 mm."""
+    r = 4.0 * size
+    petals = [
+        (0.8, [(r * c, r * s), ((r + 0.6) * c, (r + 0.6) * s)])
+        for c, s in (
+            (
+                math.cos(math.radians(turn + 72 * k)),
+                math.sin(math.radians(turn + 72 * k)),
+            )
+            for k in range(5)
+        )
+    ]
+    return [*petals, (THIN, [(0, 0)])]
+
+
+def scaled(strokes: list, k: float) -> list:
+    """The strokes of a drawing made smaller (or larger) by ``k``; the stroke widths stay."""
+    return [(floor, [(k * x, k * y) for x, y in pts]) for floor, pts in strokes]
+
+
+def tokyo_tower() -> list:
+    """Tokyo Tower: legs that curve in like a bell, an arch at the foot, the two decks, a
+    band and the long antenna."""
+
+    def leg(y0: float, y1: float, sign: int) -> list[tuple[float, float]]:
+        return [
+            (sign * (2.6 + 7.4 * ((5.0 - y) / 27.0) ** 2), y)
+            for y in np.linspace(y0, y1, 8)
+        ]
+
+    return [
+        *[(THIN, leg(-22, -8.5, sg)) for sg in (-1, 1)],
+        *[(THIN, leg(-3.9, 4.0, sg)) for sg in (-1, 1)],
+        (1.6, [(-6.0, -6.2), (6.0, -6.2)]),  # the main deck
+        (1.6, [(-3.6, 6.3), (3.6, 6.3)]),  # the top deck
+        (THIN, arc(0, -22, 10.0, 5.4, 0, 180)),  # the arch at the foot
+        (THIN, [(-8.0, -12.6), (8.0, -12.6)]),  # a band
+        (THIN, [(-3.2, 0.1), (3.2, 0.1)]),
+        (THIN, [(0, 8.6), (0, 23)]),  # the antenna
+    ]
+
+
+MOTIFS = (
+    motif("castle", -90, 90, scaled(castle(), 0.84)),
+    motif("pagoda", 40, 114, scaled(pagoda(), 0.84)),
+    motif("tokyo tower", 105, 82, tokyo_tower()),
+    motif("torii", 168, 118, scaled(torii(), 0.84)),
+)
+MONOGRAM = motif("F heart R", 90, MONOGRAM_Z, lettering(), MONOGRAM_BOTTOM)
+# Hand-picked blossoms: (angle, z, size, turn), scattered without a pattern.
+BLOSSOMS = tuple(
+    motif("sakura", a, z, sakura(turn, size))
+    for a, z, size, turn in (
+        (-132, 126, 1.2, 12),
+        (-50, 134, 1.0, 51),
+        (108, 130, 1.1, 33),
+        (-8, 108, 1.25, 41),
+        (45, 74, 1.05, 27),
+    )
+)
+
+
+def keepout() -> list[Motif]:
+    """Everything the scales must keep away from."""
+    return [*MOTIFS, MONOGRAM, *BLOSSOMS]
+
+
+def stroke_shape(pts: list[tuple[float, float]], floor: float) -> CrossSection:
+    discs = [
+        CrossSection.circle(floor + STAMP_DEPTH, 16).translate(p)
+        for p in dense(pts, 1.0)
+    ]
+    hulls = [CrossSection.batch_hull(pair) for pair in pairwise(discs)] or discs
+    return CrossSection.batch_boolean(hulls, OpType.Add)
+
+
+def check_motif(m: Motif) -> None:
+    """A motif leaves no thin ridge of material between its strokes."""
+    stamped = CrossSection.batch_boolean(
+        [stroke_shape(p, f) for f, p in m.strokes], OpType.Add
+    )
+    x0, y0, x1, y1 = stamped.bounds()
+    frame_ = CrossSection(
+        [[(x0 - 4, y0 - 4), (x1 + 4, y0 - 4), (x1 + 4, y1 + 4), (x0 - 4, y1 + 4)]]
+    )
+    material = frame_ - stamped
+    grown = material.offset(-MIN_MATERIAL / 2 + 0.01, JoinType.Round)
+    thin = material - grown.offset(MIN_MATERIAL / 2 - 0.01, JoinType.Round)
+    if any(piece.area() > MIN_SLIVER for piece in thin.decompose()):
+        raise ValueError(f"the {m.name} motif leaves material thinner than 1.2 mm")
+
+
+def check_layout() -> None:
+    """No two motifs come closer than MOTIF_GAP, and none comes near a fin, the top, the
+    gill line or an eye pocket."""
+    outline = fin_outline().offset(FIN_MARGIN, JoinType.Round)
+    items = keepout()
+    for i, m in enumerate(items):
+        edge = [
+            (pt, floor + STAMP_DEPTH)
+            for floor, pts in m.strokes
+            for pt in on_body(m, dense(pts, 1.0))
+        ]
+        if any(
+            z + w > SCALE_TOP or z - w < m.bottom or near_fin(a, z, outline)
+            for (a, z), w in edge
+        ):
+            raise ValueError(
+                f"the {m.name} at {m.angle:.0f} degrees, z {m.z:.0f} is misplaced"
+            )
+        for n in items[i + 1 :]:
+            if any(distance(n, *pt) - w < MOTIF_GAP for pt, w in edge):
+                raise ValueError(
+                    f"{m.name} and {n.name} are closer than {MOTIF_GAP} mm"
+                )
+
+
+def motif_strokes() -> list:
+    """The stamp tools of the motifs and the blossoms."""
+    check_layout()
+    tools = []
+    for m in keepout():
+        check_motif(m)
+        for floor, pts in m.strokes:
+            tools += stamp(on_body(m, dense(pts, 1.5)), body_point, floor)
+    return tools
 
 
 def eye_pocket(angle: float) -> tuple[list, Manifold]:
@@ -393,7 +712,7 @@ def markings() -> tuple[list, list, list, Manifold]:
     pocket, hole = eye_pocket(-90 + EYE_U)
     both = lambda tools: [*tools, *(m.mirror((1, 0, 0)) for m in tools)]  # noqa: E731
     return (
-        [*lip, *scale_strokes(), *both(right)],
+        [*lip, *scale_strokes(), *motif_strokes(), *both(right)],
         both(pocket),
         both(fin_ray_strokes()),
         hole + hole.mirror((1, 0, 0)),
@@ -576,10 +895,6 @@ def main() -> None:
     if x1 - x0 > 220 or y1 - y0 > 220:
         raise ValueError("the print plate is larger than 220 x 220 mm")
     write_stl(plate, PLATE_OUTPUT, "koi-lamp")
-    write_stl(body, BODY_OUTPUT, "koi-lamp body")
-    write_stl(printed[1], EYE_OUTPUTS[0], "koi-lamp eye left")
-    write_stl(printed[0], EYE_OUTPUTS[1], "koi-lamp eye right")
-    write_stl(peg, PEG_OUTPUT, "koi-lamp peg")
     x0, y0, z0, x1, y1, z1 = body.bounding_box()
     print(f"body {x1 - x0:.1f} x {y1 - y0:.1f} x {z1 - z0:.1f} mm")
     print(f"footprint {2 * lip_radius():.1f} mm, top {2 * radius(HEIGHT):.1f} mm")
