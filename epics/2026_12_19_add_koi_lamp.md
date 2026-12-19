@@ -103,12 +103,12 @@ The model browser shows a new "Koi lamp" model:
 - **Height:** 150 mm from the table to the top of the tube, without the
   connector.
 - **Tube:** round and hollow, with a wall about 3 mm thick.
-  - **Mouth:** about 72 mm outside. It has a rounded lip (a bead about
+  - **Mouth:** about 58 mm outside. It has a rounded lip (a bead about
     3 mm thick) like the hoop of a windsock. The lip stands flat on the
     table and is the footprint.
   - **Head and belly:** slightly fuller above the mouth, widest (about
-    76 mm) at about z 45.
-  - **Top:** tapers gently to about 64 mm.
+    62 mm) at about z 45.
+  - **Top:** tapers gently to about 40 mm, just outside the lamp connection.
   - **Taper:** every outside slope is steeper than 45°, so the tube needs no
     supports.
 - **Tail end and roof:** the tube is cut flat at the top.
@@ -124,7 +124,7 @@ The model browser shows a new "Koi lamp" model:
     the mouth lip at the back.
   - The connector stand-in check confirms that the connector sits on the
     top without overlapping the tube. The connector's base is about
-    60 × 55 mm, so it may overhang the 64 mm round top a little, under the
+    60 × 55 mm, so it may overhang the 40 mm round top a lot, under the
     shade.
 - **Fins:** two pectoral fins, one on each side behind the head, at about
   z 55 to 85.
@@ -250,9 +250,9 @@ another.
 
 ## Open Questions and Assumptions
 
-- **Mouth footprint:** the mouth lip alone (about 72 mm across) gives a
+- **Mouth footprint:** the mouth lip alone (about 58 mm across) gives a
   wide, stable ring. The lamp's shade and connector are light, so a
-  hollow koi of about 100 g should not tip over. Phase 1 checks the balance
+  hollow koi of about 105 g should not tip over. Phase 1 checks the balance
   point with the connector on top.
 - **Inside of the head:** a few mm of the inside are visible through the
   open mouth only from below. It is left plain.
