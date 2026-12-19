@@ -23,7 +23,7 @@ flag. The design is our own, after the user's reference photo.
 
 Print and finish:
 
-- The whole stand prints in one color (pink).
+- The stand prints in two colors: a pink body and white eyes.
 - The scales, the gill line and the mouth markings are stamped in
   (debossed), so they can be colored with a pen.
 - The two side (pectoral) fins are part of the body.
@@ -38,7 +38,9 @@ Steps (stacked PRs):
    and add the eye pockets.
 3. Add the eyes, the colored previews with the connector and the shade,
    and the print plate.
-4. Remove this plan.
+4. Replace part of the scales with stamped Japanese motifs: a torii gate,
+   sushi, a ramen bowl, sakura blossoms and similar.
+5. Remove this plan.
 
 ---
 
@@ -87,8 +89,8 @@ like the Roxi lamp.
 
 The model browser shows a new "Koi lamp" model:
 
-1. **Assembled lamp stand** (`combined.stl`): the pink koi. A darker fill in
-   the stamps shows how they look once colored; the fill is in the preview
+1. **Assembled lamp stand** (`combined.stl`): the pink koi with white eyes. A thin fill on
+   the stamp floors shows how they look once colored; the fill is in the preview
    only.
 2. **Assembled with connector and shade** (`preview-with-connector.stl`):
    the same, plus grey stand-ins of the connector and the hanging shade.
@@ -172,19 +174,22 @@ All stamps are 0.7 mm deep, with flat floors and 45° walls, and at least
 
 ### Eyes, previews and plate (phase 3)
 
-- **Eyes (2 parts, the same pink):** flat discs about 20 mm across.
-  - Each stands 1.5 mm proud of the head.
-  - The pupil and two rings are stamped in, 0.7 mm deep, for the pen.
+- **Eyes (2 parts, white):** flat discs about 20 mm across.
+  - Each stands about 0.6 mm proud of the head at its center (the face
+    is flat, so more toward the rim).
+  - One big round pupil (about 11 mm across) is stamped in, 0.7 mm deep,
+    for the pen. A small round highlight is left standing in it, so it
+    stays white. There are no rings.
   - A 3.4 mm pin is part of each eye. It goes 3 mm into the body's hole and
     is glued.
   - The eyes are flat and print face down with the pin up. This follows
     the lesson from Roxi's eye: a dome showed layer steps, and a separate
     pin hole broke through.
 - **Colored preview (`combined.stl`):**
-  - The body and the eyes are pink.
-  - A darker pink or red fill sits in all stamps, 0.15 mm below the
-    surface. It is in the preview only.
-  - The pupils are dark.
+  - The body is pink and the eyes are white.
+  - A thin white film (0.1 mm) lies on the floor of every body stamp, and
+    a dark one in the eye's pupil (not on the highlight). They are in the
+    preview only.
 - **Preview with connector:** the connector stand-in from `stlkit.lamps`
   and the hanging shade stand-in used for Roxi: a bell with a 66 mm top
   and a 150 mm rim, 90 mm high, with the rim 15 mm below the connector
@@ -196,7 +201,7 @@ All stamps are 0.7 mm deep, with flat floors and 45° walls, and at least
   - The support check passes.
   - The plate fits 220 × 220 mm.
 - **`project.json`:** version 1.0, with the full description of parts,
-  printing (one color, no supports, the eyes face down) and assembly.
+  printing (pink body, white eyes, no supports, the eyes face down) and assembly.
 
 ---
 
@@ -241,9 +246,39 @@ another.
   `koi-lamp.stl`, `project.json`.
 - **Size:** about 200 lines of Python.
 
-### Phase 4: Remove the plan
+### Phase 4: Japanese motifs
 
-- **Depends on:** phases 1 to 3.
+- **Depends on:** phase 3. Cannot run in parallel.
+- Instead of scales everywhere, part of the body shows stamped motifs
+  that stand for Japan. They are simple, original line drawings made with
+  the same surface-following stamp tool and the same rules: 0.7 mm deep,
+  strokes at least 1.2 mm wide, flat floors and 45° walls, so they can be
+  colored with a pen.
+- **Motifs:**
+  - a torii gate
+  - sushi (a nigiri piece and a maki roll)
+  - a ramen bowl with chopsticks
+  - sakura blossoms, scattered as small five-petal flowers
+  - possibly a wave or Mount Fuji, if space allows
+- **Layout:**
+  - The motifs sit in rounded panels on the back and the sides of the
+    upper body, where the curvature is gentle. Each panel is about 20 to
+    28 mm across.
+  - The panels are framed by a stamped outline.
+  - Scales stay around the panels and near the gill line, so the koi
+    still reads as a fish.
+  - Sakura blossoms can float over the scale field.
+  - The fins and the eye pockets stay as they are.
+- **Checks:** as in phase 2 (wall left, support, no stamps on the top
+  face or in the connector holes). In addition, no two motifs or panels
+  overlap.
+- **Files:** `models/koi-lamp/generate.py`, `part-body.stl`, `koi-lamp.stl`,
+  `combined.stl`, `preview-with-connector.stl`, `project.json`.
+- **Size:** about 200 to 250 lines of Python, mostly the motif outlines.
+
+### Phase 5: Remove the plan
+
+- **Depends on:** phases 1 to 4.
 - Deletes this file.
 
 ---
