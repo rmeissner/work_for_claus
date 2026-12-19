@@ -27,7 +27,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 import numpy as np
 from manifold3d import CrossSection, JoinType, Manifold, OpType
-from stlkit import assert_printable, assert_supported, layout_on_plate, write_stl
+from stlkit import (
+    assert_printable,
+    assert_supported,
+    layout_on_plate,
+    write_colored_stl,
+    write_stl,
+)
 from stlkit.lamps import (
     CABLE_GROOVE,
     balance_point,
@@ -101,7 +107,35 @@ EYE_POCKET, EYE_DEPTH, EYE_HOLE = (
 RAY_STARTS = tuple((0.5, 57.5 + 0.875 * i) for i in range(5))
 RAY_TARGETS = ((19, 85), (15.5, 86.5), (12, 88), (8, 86), (4, 84))  # towards the lobes
 
+# Eyes: a flat 20 mm disc that fills a pocket and stands EYE_PROUD over the head at its
+# center (more toward the rim, as the face is flat). Its back follows the pocket floor, so
+# it sits flush. The pin is as thick as the body's hole.
+EYE_SIZE, EYE_PROUD, EYE_STAMP = 20.0, 0.6, 0.7
+# The pupil is one big round stamp, a little toward the front (-x in the eye's own frame,
+# +y is up), with a round island left standing in it as the highlight. (x, y, radius at
+# the face). The island also holds up the pupil's floor when the eye prints face down:
+# no span is longer than the default bridge.
+EYE_PUPIL, EYE_HIGHLIGHT = (-0.6, 0.0, 5.5), (-1.8, 1.8, 1.5)
+PIN_LENGTH, PIN_CHAMFER = 3.0, 0.4  # of the pin below the pocket floor
+MIN_EYE = 1.0  # material left between a stamp floor and the back
+SHADE = (
+    33.0,
+    75.0,
+    90.0,
+    1.2,
+    -15.0,
+)  # bell: top radius, rim radius, height, wall, lift
+MIN_CLEARANCE = 3.0  # of the shade from the body, the fins and the eyes
+FILL_THICK = (
+    0.1  # the colored fill of the preview is a film this thick on each stamp floor
+)
+PINK, WHITE, DARK = (240, 130, 160), (245, 245, 245), (50, 20, 40)
+CONNECTOR_GREY, SHADE_GREY = (150, 150, 150), (210, 210, 215)
+
 DIRECTORY = Path(__file__).parent
+EYE_OUTPUTS = (DIRECTORY / "part-eye-left.stl", DIRECTORY / "part-eye-right.stl")
+COMBINED_OUTPUT = DIRECTORY / "combined.stl"
+PREVIEW_OUTPUT = DIRECTORY / "preview-with-connector.stl"
 BODY_OUTPUT = DIRECTORY / "part-body.stl"
 PEG_OUTPUT = DIRECTORY / "part-peg.stl"
 PLATE_OUTPUT = DIRECTORY / "koi-lamp.stl"
@@ -376,15 +410,25 @@ def lamp_connection() -> Manifold:
     return hole + peg_holes(HEIGHT) + notch
 
 
-def build_body() -> tuple[Manifold, Manifold, Manifold]:
-    """The body, and the unions of the stamps and of the eye pockets (to check them)."""
+def build_body() -> tuple[Manifold, ...]:
+    """The body, the body without stamps, and the unions of the stamps, of the eye pockets
+    and of the fin rays."""
     shell = outer_tube() - cavity()
     body = Manifold.batch_boolean([shell, lip(), fin(), fin().mirror((1, 0, 0))], 0)
     on_body, pockets, on_fins, holes = markings()
     stamps = Manifold.batch_boolean(on_body, OpType.Add)
     pockets = Manifold.batch_boolean(pockets, OpType.Add)
     cut = Manifold.batch_boolean([stamps, pockets, *on_fins, holes], OpType.Add)
-    return body - lamp_connection() - cut, stamps, pockets
+    # The preview needs the unstamped body and the rays; they are built apart from the
+    # body, which is cut exactly as before (sharing the blank would change its mesh).
+    rays = Manifold.batch_boolean(on_fins, OpType.Add)
+    return (
+        body - lamp_connection() - cut,
+        body - lamp_connection(),
+        stamps,
+        pockets,
+        rays,
+    )
 
 
 def thinnest_wall(tool: Manifold) -> float:
@@ -423,33 +467,138 @@ def check(
     return (*assert_supported(body), *check_stamps(stamps, pockets))
 
 
+def eye_frame() -> np.ndarray:
+    """From the right eye's own frame (+z out of the head) onto the head."""
+    p, n, t = frame(body_point, -90 + EYE_U, EYE_Z)
+    return np.vstack([np.column_stack([t, np.cross(n, t), n, p]), [0, 0, 0, 1]])
+
+
+def build_eye(blank: Manifold, pockets: Manifold) -> tuple[Manifold, Manifold]:
+    """The right eye in its own frame, and the fill of its stamps (preview only). The back
+    is the pocket floor: the disc is what the head leaves free in the round pocket, up to
+    the flat front. Stamps: one round pupil with a highlight island, with 45 degree walls and flat floors."""
+    head = (outer_tube() - pockets).transform(np.linalg.inv(eye_frame())[:3].tolist())
+    disc = Manifold.cylinder(EYE_PROUD + 4.5, EYE_SIZE / 2, EYE_SIZE / 2, 96)
+    disc = disc.translate((0, 0, -4.5)) - head
+    r = EYE_HOLE / 2
+    profile = CrossSection(
+        [[(0, 0), (r - PIN_CHAMFER, 0), (r, PIN_CHAMFER), (r, 4.0), (0, 4.0)]]
+    )
+    pin = Manifold.revolve(profile, 24).translate((0, 0, -EYE_DEPTH - PIN_LENGTH))
+    floor = EYE_PROUD - EYE_STAMP
+    px, py, pr = EYE_PUPIL
+    hx, hy, hr = EYE_HIGHLIGHT
+    pupil = Manifold.cylinder(2.0, pr - EYE_STAMP, pr - EYE_STAMP + 2, 96)
+    island = Manifold.cylinder(2.0, hr + EYE_STAMP, hr + EYE_STAMP - 2, 48)
+    cut = pupil.translate((px, py, floor)) - island.translate((hx, hy, floor))
+    recess = disc ^ cut
+    return disc - cut + pin, recess ^ recess.translate((0, 0, FILL_THICK - EYE_STAMP))
+
+
+def shade_preview() -> Manifold:
+    """The lampshade as a thin-walled bell over the connector (preview only)."""
+    r_top, r_rim, height, wall, lift = SHADE
+    z, top = HEIGHT + lift, HEIGHT + lift + height
+    profile = [(r_rim - wall, z), (r_rim, z), (r_top, top), (0, top), (0, top - wall)]
+    return Manifold.revolve(CrossSection([[*profile, (r_top - wall, top - wall)]]), 96)
+
+
+def body_fills(blank: Manifold, stamps: Manifold, rays: Manifold) -> Manifold:
+    """A thin film on the floor of each stamp in the body and the fins, not on its walls."""
+    shrunk = revolved(
+        [(0, 0), *[(radius(z) - STAMP_DEPTH + FILL_THICK, z) for z in zs(HEIGHT)]]
+    )
+    on_body = (stamps ^ outer_tube()) ^ shrunk
+    _, n, _ = frame(fin_surface, 12.0, 72.0)  # the rays' faces are nearly flat
+    fin_right = rays ^ blank ^ Manifold.cube((50, 50, 150)).translate((0, -25, 0))
+    fin_right = fin_right ^ fin_right.translate(tuple((FILL_THICK - RAY_DEPTH) * n))
+    return on_body + fin_right + fin_right.mirror((1, 0, 0))
+
+
+def check_assembly(parts: dict[str, Manifold], shade: Manifold) -> dict[str, float]:
+    """No two parts overlap (and none the shade); returns the clearance to the shade."""
+    names = list(parts)
+    for i, a in enumerate(names):
+        for b in names[i + 1 :]:
+            overlap = (parts[a] ^ parts[b]).volume()
+            if overlap > MIN_PIECE_VOLUME:
+                raise ValueError(f"the {a} and the {b} overlap by {overlap:.1f} mm3")
+    gaps = {name: part.min_gap(shade, 100.0) for name, part in parts.items()}
+    fins = fin() + fin().mirror((1, 0, 0))
+    gaps["fins"] = fins.min_gap(shade, 100.0)
+    if min(gaps.values()) < MIN_CLEARANCE:
+        raise ValueError(f"the shade is too close: {gaps}")
+    return gaps
+
+
 def main() -> None:
     started = time.time()
-    body, stamps, pockets = build_body()
+    body, blank, stamps, pockets, rays = build_body()
     built = time.time() - started
     connector = connector_preview(HEIGHT)
     z, area, wall, pocket = check(body, connector, stamps, pockets)
+    eye, eye_fill = build_eye(blank, pockets)
+    m = eye_frame()[:3].tolist()
+    left = lambda part: part.mirror((1, 0, 0))  # noqa: E731
+    eyes = {"eye-right": eye.transform(m), "eye-left": left(eye.transform(m))}
+    parts = {"body": body, **eyes}
+    shade = shade_preview()
+    gaps = check_assembly(parts, shade)
+    check_connector(parts, connector, MIN_PIECE_VOLUME)
+    fills = body_fills(blank, stamps, rays)
+    both = lambda part: part.transform(m) + left(part.transform(m))  # noqa: E731
+    layers = [
+        (body, PINK),
+        *[(e, WHITE) for e in eyes.values()],
+        (fills, WHITE),
+        (both(eye_fill), DARK),
+    ]
+    write_colored_stl(layers, COMBINED_OUTPUT, "combined")
+    write_colored_stl(
+        [*layers, (connector, CONNECTOR_GREY), (shade, SHADE_GREY)],
+        PREVIEW_OUTPUT,
+        "preview-with-connector",
+    )
+    on_bed = lambda part: part.translate((0, 0, -part.bounding_box()[2]))  # noqa: E731
+    printed = [on_bed(eye.rotate((180, 0, 0))), on_bed(left(eye).rotate((180, 0, 0)))]
     peg = build_peg().rotate((90, 0, 0))
     peg = peg.translate((0, 0, -peg.bounding_box()[2]))
-    plate = layout_on_plate([body, peg, peg], PLATE_GAP)
+    worst = {}
+    peg = on_bed(build_peg().rotate((90, 0, 0)))
+    for name, part in zip(
+        ("body", "eye-right", "eye-left", "peg"), [body, *printed, peg], strict=True
+    ):
+        assert_printable(part)
+        worst[name] = assert_supported(part)
+    plate = layout_on_plate([body, *printed, peg, peg], PLATE_GAP)
     assert_printable(plate)
+    x0, y0, _, x1, y1, _ = plate.bounding_box()
+    if x1 - x0 > 220 or y1 - y0 > 220:
+        raise ValueError("the print plate is larger than 220 x 220 mm")
     write_stl(plate, PLATE_OUTPUT, "koi-lamp")
     write_stl(body, BODY_OUTPUT, "koi-lamp body")
+    write_stl(printed[1], EYE_OUTPUTS[0], "koi-lamp eye left")
+    write_stl(printed[0], EYE_OUTPUTS[1], "koi-lamp eye right")
     write_stl(peg, PEG_OUTPUT, "koi-lamp peg")
     x0, y0, z0, x1, y1, z1 = body.bounding_box()
     print(f"body {x1 - x0:.1f} x {y1 - y0:.1f} x {z1 - z0:.1f} mm")
     print(f"footprint {2 * lip_radius():.1f} mm, top {2 * radius(HEIGHT):.1f} mm")
-    print(f"printable, worst unsupported layer {area:.2f} mm2 at z = {z:.1f}")
-    x0, y0, _, x1, y1, _ = plate.bounding_box()
+    for name, (z, area) in worst.items():
+        print(f"{name}: worst unsupported layer {area:.2f} mm2 at z = {z:.1f}")
+    a, b, c, d, e, f = printed[0].bounding_box()
+    print(f"eye {d - a:.1f} x {e - b:.1f} x {f - c:.1f} mm")
+    print(
+        "shade clearance: " + ", ".join(f"{n} {g:.1f}" for n, g in gaps.items()) + " mm"
+    )
     print(
         f"thinnest wall under a stamp {wall:.2f} mm, under an eye pocket {pocket:.2f} mm; body built in {built:.1f} s"
     )
+    x0, y0, _, x1, y1, _ = plate.bounding_box()
     print(f"print plate {x1 - x0:.0f} x {y1 - y0:.0f} mm")
-    parts = {"body": body}
-    edges = support_edges(parts, ["body"], balance_point(parts, ("body",)))
+    edges = support_edges(parts, ["body"], balance_point(parts, tuple(parts)))
     text = ", ".join(f"{side} {d:.1f}" for side, d in edges.items())
     print(f"balance point to the edge of the support: {text} mm")
-    print(f"material about {material_grams([body, peg, peg]):.0f} g")
+    print(f"material about {material_grams([body, *printed, peg, peg]):.0f} g")
 
 
 if __name__ == "__main__":
