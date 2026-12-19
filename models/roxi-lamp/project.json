@@ -1,0 +1,23 @@
+{
+  "name": "Roxi lamp",
+  "version": "0.2",
+  "description": "Roxi, the red one-eyed plush monster, as the stand of a table lamp: the lampshade sits on its head on a \"Loopy Lamp\" MH001 connector, with the cable of a \"001\" USB LED kit running down a channel through the body and out at the back. The connector and the LED kit are not included.\nWork in progress: this is the body only. The eye, tongue, ears and arms follow.\nSize: 110 mm high, 88 x 78 mm wide and deep (with the legs). Material: about 168 g of PLA (1.6 mm shell, 15% infill).\nPrint the body upright on its flat underside and two pegs lying on their flat side, PLA, 0.2 mm layers, no supports. Color the engraved mouth and crossed eye with a pen.",
+  "files": [
+    {
+      "file": "combined.stl",
+      "name": "Assembled lamp stand"
+    },
+    {
+      "file": "roxi-lamp.stl",
+      "name": "Print plate"
+    },
+    {
+      "file": "part-body.stl",
+      "name": "Body"
+    },
+    {
+      "file": "part-peg.stl",
+      "name": "Peg (print 2)"
+    }
+  ]
+}

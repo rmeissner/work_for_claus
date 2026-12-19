@@ -110,6 +110,7 @@ describe('App', () => {
       'Meissner wall',
       'Penguin lamp',
       'Pyramid',
+      'Roxi lamp',
       'RPS Flag Hunt',
       'Star Destroyer',
       'Star ornament',

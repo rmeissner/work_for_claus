@@ -1,4 +1,4 @@
-"""Lamp fittings shared by the table lamps (penguin, ox).
+"""Lamp fittings shared by the table lamps (penguin, roxi).
 
 The lamps stand on a "Loopy Lamp" MH001 connector that sits on the flat neck top
 of the body. This module holds what the lamps have in common: the D-shaped peg
