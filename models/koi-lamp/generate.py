@@ -11,16 +11,21 @@ with the middle of its hub on the Z axis; two D-shaped holes take its pegs and t
 channel opens the plate into the hollow body. The cable leaves through a notch in the
 mouth lip at the back. Two pectoral fins are part of the body.
 
-The body is a surface of revolution, ``radius(z)``, so that later phases can lay stamps
-along it.
+The body is a surface of revolution, ``radius(z)``. Stamps (scales, gill line, mouth
+markings, fin rays) and the two eye pockets are cut into it, each as a chain of small
+cones that follow the surface: flat floors, 45 degree walls.
 """
 
 import math
 import sys
+import time
+from collections.abc import Callable
+from itertools import pairwise
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
+import numpy as np
 from manifold3d import CrossSection, JoinType, Manifold, OpType
 from stlkit import assert_printable, assert_supported, layout_on_plate, write_stl
 from stlkit.lamps import (
@@ -60,6 +65,41 @@ FIN_HALF_THICKNESS = (1.5, 0.75)  # at the root and at the edge
 FIN_ROOT = ((-3.0, 56.5, 1.5), (-3.0, 62.0, 1.5))
 FIN_LOBES = ((19.0, 85.0, 3.5), (12.0, 88.0, 2.8), (4.0, 84.0, 2.8))
 FIN_LENGTH = 24.0  # of the thinning from the root to the edge
+
+# Stamps (debossed, so they can be colored with a pen). Angles are degrees around the Z
+# axis, the face is at -90; ``u`` below is the angle away from the face on the right side.
+STAMP_DEPTH, RAY_DEPTH = (
+    0.7,
+    0.5,
+)  # RAY_DEPTH: the fins are only 1.5 mm thick at the edge
+STAMP_FLOOR = 1.2  # width of a stroke's flat floor; the walls are 45 degrees
+MIN_WALL = 1.8  # at least this much is left under every stamp
+MIN_POCKET_WALL = 1.7  # radially: 1.2 mm along the normal of the slanted belly
+MIN_FIN = 1.0  # and this much of a fin under a ray
+SCALES_PER_ROW, SCALE_FILL = 16, 0.95
+SCALE_SPAN = (195.0, 345.0)  # degrees of the arc: a cup open towards the tail
+SCALE_TOP = HEIGHT - 3.5  # scales stop here, clear of the top plate
+FIN_MARGIN = 3.0  # scales keep this far from a fin
+HEAD_TOP = 50.0  # above this the scales run all the way round
+GILL = (
+    (58, 15),
+    (68, 17.5),
+    (75, 22),
+    (79, 30),
+    (83, 40),
+    (90, 48),
+    (100, 53),
+)  # (u, z)
+LIP = tuple((u, 11.0 + 1.6 * (u / 58) ** 2) for u in np.linspace(-58, 58, 9))
+WHISKERS = (((58, 12.6), (70, 13.4), (82, 14.6)), ((58, 12.6), (70, 11.4), (80, 10.6)))
+EYE_U, EYE_Z = 50.0, 30.0  # the eyes sit forward of the sides, towards the face
+EYE_POCKET, EYE_DEPTH, EYE_HOLE = (
+    20.3,
+    1.2,
+    3.4,
+)  # 20 mm eye with 0.15 mm play; 3.4 mm pin
+RAY_STARTS = tuple((0.5, 57.5 + 0.875 * i) for i in range(5))
+RAY_TARGETS = ((19, 85), (15.5, 86.5), (12, 88), (8, 86), (4, 84))  # towards the lobes
 
 DIRECTORY = Path(__file__).parent
 BODY_OUTPUT = DIRECTORY / "part-body.stl"
@@ -135,6 +175,20 @@ def fin_outline() -> CrossSection:
     return fan.offset(1.5, JoinType.Round).offset(-1.5, JoinType.Round)
 
 
+def fin_half(s: float) -> float:
+    """Half the thickness of the fin at distance ``s`` along the surface."""
+    root, edge = FIN_HALF_THICKNESS
+    return root + (edge - root) * min(max(s / (FIN_LENGTH + 1), 0.0), 1.0)
+
+
+def fin_point(s: float, t: float, z: float) -> tuple[float, float, float]:
+    """Where the flat fan's (s, t, z) ends up on the body; ``t`` is down into the wall."""
+    r = radius(z)
+    angle = math.radians(FIN_ANGLE) + s / r
+    out = r - FIN_SINK - t + FIN_LIFT * max(s, 0.0)
+    return out * math.cos(angle), out * math.sin(angle), z
+
+
 def fin() -> Manifold:
     """The right pectoral fin: a flat fan, thinning towards its edge, bent around the body."""
     root, edge = FIN_HALF_THICKNESS
@@ -155,14 +209,161 @@ def fin() -> Manifold:
     plate = plate.rotate((90, 0, 0))  # now (s, t, z)
     plate = plate ^ Manifold.extrude(taper, 60.0).translate((0, 0, 40.0))
 
-    def bend(v: tuple[float, float, float]) -> tuple[float, float, float]:
-        s, t, z = v
-        r = radius(z)
-        angle = math.radians(FIN_ANGLE) + s / r
-        out = r - FIN_SINK - t + FIN_LIFT * max(s, 0.0)
-        return out * math.cos(angle), out * math.sin(angle), z
+    return plate.refine(10).warp_batch(
+        lambda vs: np.array([fin_point(*v) for v in vs.tolist()])
+    )
 
-    return plate.refine(10).warp(bend)
+
+Surface = Callable[[float, float], tuple[float, float, float]]
+
+
+def body_point(angle: float, z: float) -> tuple[float, float, float]:
+    r = radius(z)
+    return r * math.cos(math.radians(angle)), r * math.sin(math.radians(angle)), z
+
+
+def fin_surface(s: float, z: float) -> tuple[float, float, float]:
+    """The outer face of the right fin."""
+    return fin_point(s, -fin_half(s), z)
+
+
+def frame(
+    surface: Surface, a: float, z: float
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Point on the surface, its outward normal and a tangent."""
+    p = np.array(surface(a, z))
+    da = np.array(surface(a + 1e-3, z)) - p
+    dz = np.array(surface(a, z + 1e-3)) - p
+    n = np.cross(da, dz)
+    n = n / np.linalg.norm(n) * (1 if n @ [p[0], p[1], 0] > 0 else -1)
+    t = np.cross([0, 0, 1], n)
+    return p, n, t / np.linalg.norm(t)
+
+
+def cone(floor: float, depth: float, segments: int) -> Manifold:
+    """Pointing out of the surface: flat floor ``depth`` in, 45 degree walls, poking out."""
+    return Manifold.cylinder(
+        depth + 0.3, floor, floor + depth + 0.3, segments
+    ).translate((0, 0, -depth))
+
+
+def placed(tool: Manifold, surface: Surface, a: float, z: float) -> Manifold:
+    p, n, t = frame(surface, a, z)
+    matrix = np.column_stack([t, np.cross(n, t), n, p])
+    return tool.transform(matrix.tolist())
+
+
+def stamp(path, surface, floor=STAMP_FLOOR / 2, depth=STAMP_DEPTH, segments=8) -> list:
+    """The cutting tool of one stroke: cones along ``path`` ((a, z) on ``surface``), hulled
+    in pairs so that the stroke follows a curved path without filling it in."""
+    tool = cone(floor, depth, segments)
+    cones = [placed(tool, surface, a, z) for a, z in path]
+    return [Manifold.batch_hull(pair) for pair in pairwise(cones)] or cones
+
+
+def inside(outline: CrossSection, s: float, z: float) -> bool:
+    """Point in polygon (even-odd) for the flat fin outline."""
+    hit = False
+    for poly in outline.to_polygons():
+        for (x0, y0), (x1, y1) in zip(poly, np.roll(poly, -1, axis=0), strict=True):
+            if (y0 > z) != (y1 > z) and s < x0 + (z - y0) / (y1 - y0) * (x1 - x0):
+                hit = not hit
+    return hit
+
+
+def near_fin(angle: float, z: float, outline: CrossSection) -> bool:
+    for a in (angle, 180 - angle):  # the right fin, then the left as its mirror
+        s = ((a - FIN_ANGLE + 180) % 360 - 180) * math.pi / 180 * radius(z)
+        if inside(outline, s, z):
+            return True
+    return False
+
+
+def scale_strokes() -> list:
+    """Rows of cups open upwards, every second row half a scale over; behind the gill line."""
+    outline = fin_outline().offset(FIN_MARGIN, JoinType.Round)
+    gill_z, gill_u = zip(*[(z, u) for u, z in GILL], strict=True)
+
+    def free(angle: float, z: float) -> bool:
+        u = abs((angle + 90 + 180) % 360 - 180)
+        behind = u > np.interp(z, gill_z, gill_u) + 4.0  # about 2 mm clear of the line
+        return (
+            z <= SCALE_TOP
+            and (z >= HEAD_TOP or behind)
+            and not near_fin(angle, z, outline)
+        )
+
+    strokes, row, z = [], 0, GILL[0][1] + 8.0
+    while z < SCALE_TOP:
+        a = (
+            math.pi * radius(z) / SCALES_PER_ROW * SCALE_FILL
+        )  # half the width of a scale
+        for k in range(SCALES_PER_ROW):
+            centre = 360 * (k + 0.5 * (row % 2)) / SCALES_PER_ROW
+            path = []
+            for phi in np.linspace(*SCALE_SPAN, 7):
+                c, s = math.cos(math.radians(phi)), math.sin(math.radians(phi))
+                zz = z + a * s
+                path.append((centre + math.degrees(a * c / radius(zz)), zz))
+            if all(free(*pt) for pt in path):
+                strokes += stamp(path, body_point)
+        z += 0.8 * a  # the tips of a row reach the bottoms of the next
+        row += 1
+    return strokes
+
+
+def eye_pocket(angle: float) -> tuple[list, Manifold]:
+    """The round recess (rings of wide strokes) and the hole for the eye's pin."""
+    floor = 2.0
+    ring = EYE_POCKET / 2 - EYE_DEPTH - floor  # the path of the outer ring
+    tools = []
+    for r in (ring, ring / 2, 0.0):
+        n = max(int(r * 4), 1)
+        path = [
+            (angle + math.degrees(r * math.cos(2 * math.pi * i / n) / radius(EYE_Z)),
+             EYE_Z + r * math.sin(2 * math.pi * i / n))
+            for i in range(n + 1)
+        ]  # fmt: skip
+        tools += stamp(path, body_point, floor, EYE_DEPTH, 24)
+    p, n, t = frame(body_point, angle, EYE_Z)
+    hole = Manifold.cylinder(WALL + 4.0, EYE_HOLE / 2, EYE_HOLE / 2, 24).translate(
+        (0, 0, -WALL - 3)
+    )
+    return tools, hole.transform(np.column_stack([t, np.cross(n, t), n, p]).tolist())
+
+
+def fin_ray_strokes() -> list:
+    """Straight rays from the root of the right fin towards the lobes, short of the edge."""
+    inner = fin_outline().offset(-1.8, JoinType.Round)
+    strokes = []
+    for (s0, z0), (s1, z1) in zip(RAY_STARTS, RAY_TARGETS, strict=True):
+        for scale in np.arange(1.0, 0.3, -0.05):
+            end = (s0 + (s1 - s0) * scale, z0 + (z1 - z0) * scale)
+            if inside(inner, *end):
+                break
+        path = [
+            (s0 + (end[0] - s0) * i / 5, z0 + (end[1] - z0) * i / 5) for i in range(6)
+        ]
+        if 2 * fin_half(end[0]) - RAY_DEPTH < MIN_FIN:
+            raise ValueError("a fin ray leaves too little of the fin")
+        strokes += stamp(path, fin_surface, STAMP_FLOOR / 2, RAY_DEPTH)
+    return strokes
+
+
+def markings() -> tuple[list, list, list, Manifold]:
+    """The stamp tools on the body, the eye pockets, the tools on the fins and the eye holes."""
+    lip = stamp([(-90 + u, z) for u, z in LIP], body_point)
+    right = stamp([(-90 + u, z) for u, z in GILL], body_point)
+    for whisker in WHISKERS:
+        right += stamp([(-90 + u, z) for u, z in whisker], body_point)
+    pocket, hole = eye_pocket(-90 + EYE_U)
+    both = lambda tools: [*tools, *(m.mirror((1, 0, 0)) for m in tools)]  # noqa: E731
+    return (
+        [*lip, *scale_strokes(), *both(right)],
+        both(pocket),
+        both(fin_ray_strokes()),
+        hole + hole.mirror((1, 0, 0)),
+    )
 
 
 def lamp_connection() -> Manifold:
@@ -175,13 +376,43 @@ def lamp_connection() -> Manifold:
     return hole + peg_holes(HEIGHT) + notch
 
 
-def build_body() -> Manifold:
+def build_body() -> tuple[Manifold, Manifold, Manifold]:
+    """The body, and the unions of the stamps and of the eye pockets (to check them)."""
     shell = outer_tube() - cavity()
     body = Manifold.batch_boolean([shell, lip(), fin(), fin().mirror((1, 0, 0))], 0)
-    return body - lamp_connection()
+    on_body, pockets, on_fins, holes = markings()
+    stamps = Manifold.batch_boolean(on_body, OpType.Add)
+    pockets = Manifold.batch_boolean(pockets, OpType.Add)
+    cut = Manifold.batch_boolean([stamps, pockets, *on_fins, holes], OpType.Add)
+    return body - lamp_connection() - cut, stamps, pockets
 
 
-def check(body: Manifold, connector: Manifold) -> tuple[float, float]:
+def thinnest_wall(tool: Manifold) -> float:
+    """Radial wall left under the deepest point of ``tool``."""
+    v = tool.to_mesh().vert_properties[:, :3]
+    r, z = np.hypot(v[:, 0], v[:, 1]), v[:, 2]
+    outer = np.array([radius(h) for h in z])
+    return (r - outer + WALL)[r < outer - 0.05].min()
+
+
+def check_stamps(stamps: Manifold, pockets: Manifold) -> tuple[float, float]:
+    """Every stamp on the tube leaves MIN_WALL of wall (the eye pockets, 1.2 mm deep on the
+    slanted belly, MIN_POCKET_WALL); none reaches the top plate or the connector holes."""
+    wall, pocket = thinnest_wall(stamps), thinnest_wall(pockets)
+    if wall < MIN_WALL or pocket < MIN_POCKET_WALL:
+        raise ValueError(
+            f"a stamp leaves only {wall:.2f} mm, a pocket {pocket:.2f} mm of wall"
+        )
+    if stamps.bounding_box()[5] > HEIGHT - 1.0:
+        raise ValueError("a stamp reaches the top face")
+    if (stamps ^ lamp_connection()).volume() > 0.0:
+        raise ValueError("a stamp cuts a connector hole")
+    return wall, pocket
+
+
+def check(
+    body: Manifold, connector: Manifold, stamps: Manifold, pockets: Manifold
+) -> tuple[float, float, float, float]:
     if len(body.decompose()) != 1:
         raise ValueError("the body must be one connected solid")
     poke = (fin() ^ cavity()).volume()
@@ -189,13 +420,15 @@ def check(body: Manifold, connector: Manifold) -> tuple[float, float]:
         raise ValueError(f"a fin reaches {poke:.1f} mm3 into the hollow body")
     assert_printable(body)
     check_connector({"body": body}, connector, MIN_PIECE_VOLUME)
-    return assert_supported(body)
+    return (*assert_supported(body), *check_stamps(stamps, pockets))
 
 
 def main() -> None:
-    body = build_body()
+    started = time.time()
+    body, stamps, pockets = build_body()
+    built = time.time() - started
     connector = connector_preview(HEIGHT)
-    z, area = check(body, connector)
+    z, area, wall, pocket = check(body, connector, stamps, pockets)
     peg = build_peg().rotate((90, 0, 0))
     peg = peg.translate((0, 0, -peg.bounding_box()[2]))
     plate = layout_on_plate([body, peg, peg], PLATE_GAP)
@@ -208,6 +441,9 @@ def main() -> None:
     print(f"footprint {2 * lip_radius():.1f} mm, top {2 * radius(HEIGHT):.1f} mm")
     print(f"printable, worst unsupported layer {area:.2f} mm2 at z = {z:.1f}")
     x0, y0, _, x1, y1, _ = plate.bounding_box()
+    print(
+        f"thinnest wall under a stamp {wall:.2f} mm, under an eye pocket {pocket:.2f} mm; body built in {built:.1f} s"
+    )
     print(f"print plate {x1 - x0:.0f} x {y1 - y0:.0f} mm")
     parts = {"body": body}
     edges = support_edges(parts, ["body"], balance_point(parts, ("body",)))
