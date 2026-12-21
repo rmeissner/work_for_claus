@@ -38,8 +38,8 @@ Steps (stacked PRs):
    and add the eye pockets.
 3. Add the eyes, the colored previews with the connector and the shade,
    and the print plate.
-4. Replace part of the scales with stamped Japanese motifs: a torii gate,
-   sushi, a ramen bowl, sakura blossoms and similar.
+4. Replace part of the scales with stamped Japanese motifs (Osaka Castle, a pagoda,
+   a torii gate, Tokyo Tower) and sakura blossoms.
 5. Remove this plan.
 
 ---
@@ -255,26 +255,35 @@ another.
   strokes at least 1.2 mm wide, flat floors and 45° walls, so they can be
   colored with a pen.
 - **Motifs:**
-  - a torii gate
-  - sushi (a nigiri piece and a maki roll)
-  - a ramen bowl with chopsticks
-  - sakura blossoms, scattered as small five-petal flowers
-  - possibly a wave or Mount Fuji, if space allows
+  - Osaka Castle (a stone base and four roofs with gables and upturned
+    eaves), the largest, at the front centre
+  - the three-story pagoda of Kiyomizu-dera with its ringed spire
+  - a small torii gate
+  - Tokyo Tower: legs curving in like a bell, an arch at the foot, the two
+    decks, a few bands and the long antenna
+  - five sakura blossoms, scattered by hand as small five-petal flowers
+  - the lettering "F ♥ R" (bold stroke letters and a filled heart, about
+    10 mm high and 26 mm wide) on the lower back, centred above the cable
+    notch and clear of the bead of the mouth
 - **Layout:**
-  - The motifs sit in rounded panels on the back and the sides of the
-    upper body, where the curvature is gentle. Each panel is about 20 to
-    28 mm across.
-  - The panels are framed by a stamped outline.
-  - Scales stay around the panels and near the gill line, so the koi
-    still reads as a fish.
-  - Sakura blossoms can float over the scale field.
+  - The castle sits on the upper body above the gill line and the eye
+    pockets, about 40 mm tall. The pagoda, the torii and Tokyo Tower are
+    spread over the sides and the back of the upper body, about 25 to
+    35 mm, whatever reads best.
+  - The motifs have no visible frame. Each has an invisible keep-out zone
+    that hugs its strokes; scales keep 1.2 mm of material from it.
+  - The lettering sits below the scale field, in its own zone that starts
+    above the lip bead and the notch; the lower limit stays for the motifs.
+  - Blossoms float irregularly over the scale field, 11 to 14 mm across.
   - The fins and the eye pockets stay as they are.
 - **Checks:** as in phase 2 (wall left, support, no stamps on the top
-  face or in the connector holes). In addition, no two motifs or panels
-  overlap.
-- **Files:** `models/koi-lamp/generate.py`, `part-body.stl`, `koi-lamp.stl`,
-  `combined.stl`, `preview-with-connector.stl`, `project.json`.
-- **Size:** about 200 to 250 lines of Python, mostly the motif outlines.
+  face or in the connector holes). In addition, no two motifs overlap, none
+  touches a fin, the gill line, an eye pocket or the top limit, and no
+  stroke leaves a ridge of material thinner than 1.2 mm.
+- **Files:** `models/koi-lamp/generate.py`, `koi-lamp.stl` (the print
+  plate), `combined.stl`, `preview-with-connector.stl`, `project.json`. The
+  single parts are not committed; they can be taken from the print plate.
+- **Size:** about 250 to 300 lines of Python, mostly the motif outlines.
 
 ### Phase 5: Remove the plan
 
