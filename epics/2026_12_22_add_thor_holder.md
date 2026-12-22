@@ -1,0 +1,155 @@
+# Plan: Thor's Hammer and Shield Holder
+
+Component: `models/thor-holder/` (new model)
+
+PR strategy: stacked
+
+---
+
+## Overview
+
+Holders to hang a kid's wooden toy hammer and shield on the railing of a high bed. Each holder clips over the railing from above, without screws. The axe and the sword follow later in their own epic, on the same clip.
+
+Phases (stacked, one PR each):
+
+1. Railing clip and a small test piece to check the fit.
+2. Hammer holder.
+3. Shield holder.
+4. Remove this plan.
+
+---
+
+## Architecture Decision
+
+One model folder, `models/thor-holder/`, with one `generate.py` based on `manifold3d` and the existing `tools/stlkit`. No Blender, no new dependency. In the webapp only the list of model names in a test changes.
+
+- **One clip, many holders.** The clip is a 2D side profile (an upside-down U). Every holder adds its own arm to that profile and extrudes it along the railing. The axe and sword only need a new arm.
+- **Printed lying on the side.** The profile lies flat on the bed, so the layers run along the load path and the arms can't split off between layers. It also needs no supports.
+- **One holder per item**, so they can be placed anywhere along the railing.
+- **The hammer holder is two mirrored halves.** In one piece, the second prong would hang in the air while printing. Each half has one prong and half of the clip; they are joined in the middle with pins and glue.
+- **The shield holder has a stop below the hook.** The shield's weight sits in front of its handle, so on a plain hook it would swing around the handle. The stop touches the shield's back below the handle and keeps it upright.
+
+### Alternatives Considered
+
+- **Screws:** rejected by the user in favor of a clip that leaves no marks.
+- **One long bar for all items:** larger than needed, and the axe and sword are not measured yet.
+- **One-piece hammer holder:** needs supports under a whole prong.
+
+---
+
+## Tech Specs
+
+All dimensions in mm. Y points away from the bed, Z = 0 is the top edge of the railing. The values below were tried in a rough script (no collisions with the toys or the railing); they are named constants in `generate.py`.
+
+### Measurements from the user
+
+| Item | Size |
+| --- | --- |
+| Railing | 20 thick, 80 high |
+| Hammer handle | 25 diameter, 250 long |
+| Hammer head | 140 wide, 65 deep, 65 high |
+| Shield handle | 25 diameter, 80 long, horizontal |
+| Gap between shield and handle | about 30 |
+
+### Railing clip
+
+- Slot 20.6 wide (0.6 play), top 6 thick.
+- Front plate 6 thick and 80 long (the full railing height), back leg 5 thick and 40 long.
+- Test piece: the bare clip, 10 wide.
+
+### Hammer holder
+
+```
+ side view                      front view
+
+      ______                      __________
+  ┌──┐|head|                     |   head   |
+  │  │|    |_                    |__________|
+  │  ├┴────┴─┘ lip                 ██ || ██   prongs
+  │  │──────/                         ||
+     │  ||                            ||      handle
+     │  || handle
+```
+
+- Two prongs, each 14 wide, with a 28 gap for the 25 handle (3 play). 56 wide in total.
+- The head rests on the prongs 40 below the railing's top edge, with 69 of depth for the 65 head.
+- A 10 high lip at the front: the hammer is lifted over it to take it out.
+- The handle hangs 22 in front of the plate, so it doesn't knock against the railing.
+
+### Shield holder
+
+```
+ side view
+
+  ┌──┐         |
+  │  │         | shield
+  │  │ (o) |   |        o = shield handle
+  │  │\___/    |
+     │_________|  <- stop
+```
+
+- Hook 50 wide (the handle is 80), 26.5 opening for the 25 handle.
+- The hook's lip is 8 thick, in the 30 gap behind the shield, and ends 6 above the handle's center.
+- The stop ends 1 before the shield's back, about 45 below the handle's center. The shield then leans about 1°.
+- The gap is only known roughly. At 25 the shield leans about 5° towards the bed, at 35 about 7° away from it. It still hangs in both cases.
+
+### Files
+
+| File | Phase |
+| --- | --- |
+| `test-clip.stl` | 1 |
+| `hammer-holder.stl` (print plate: both halves and pins), `hammer-preview.stl` | 2 |
+| `shield-holder.stl`, `shield-preview.stl` | 3 |
+
+The previews show the holder on a piece of railing with a simple stand-in of the toy, in color. They are not for printing.
+
+### Checks
+
+Following the README, the model script has no unit tests. `generate.py` itself fails if:
+
+- a print file is not printable (`assert_printable`) or needs supports (`assert_supported`),
+- a holder overlaps the railing or the toy's stand-in.
+
+`pytest` checks that the committed STLs match the script.
+
+---
+
+## Implementation Phases
+
+Every phase adds its files to `project.json` and updates the description. Phases 2 and 3 only depend on phase 1, but run one after another because of the stacked strategy.
+
+### Phase 1: Railing clip and test piece
+
+- **Depends on:** the merged plan. **Parallel:** no.
+- **Files:** `models/thor-holder/generate.py`, `project.json`, `test-clip.stl`, and the new slug in `webapp/src/models/buildModels.test.ts`.
+- The clip profile, the railing stand-in and the test piece.
+- The test piece can be printed right away, to check the slot on the real railing before printing the holders.
+
+### Phase 2: Hammer holder
+
+- **Depends on:** phase 1. **Parallel:** possible with phase 3, not used (stacked).
+- **Files:** `generate.py`, `project.json`, `hammer-holder.stl`, `hammer-preview.stl`.
+- The prong profile, the two halves with pin holes, the pins, the print plate and the preview.
+
+### Phase 3: Shield holder
+
+- **Depends on:** phase 1 (stacked on phase 2). **Parallel:** possible with phase 2, not used (stacked).
+- **Files:** `generate.py`, `project.json`, `shield-holder.stl`, `shield-preview.stl`.
+- The hook with the stop, and the preview.
+
+### Phase 4: Remove the plan
+
+- **Depends on:** phases 1 to 3. **Parallel:** no.
+- Check that every phase is implemented, then delete this file.
+
+---
+
+## Open Questions and Assumptions
+
+- The top edge of the railing is free, and at least 6 of space is left between the railing and the mattress for the back leg (40 deep).
+- The holders hang on the outside of the bed. The hammer sticks out about 81 from the railing, so they should not hang above the ladder or where someone sleeps or sits below.
+- The holders carry the toys only. They are not meant to hold a child who pulls or climbs on them.
+- The shield is flat where the stop touches it, 45 below the handle. A strongly curved shield needs a longer or shorter stop.
+- The 80 of the shield handle is free length between its ends; the 50 wide hook leaves 15 on each side.
+- Material: PLA, like the other models. The print settings are decided in phases 2 and 3.
+- No decoration (runes, lightning) is planned.
