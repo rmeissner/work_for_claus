@@ -58,6 +58,7 @@ All dimensions in mm. Y points away from the bed, Z = 0 is the top edge of the r
 - Slot exactly 20 wide, so the clip sits tight on the railing; top 6 thick.
 - Front plate 6 thick and 80 long (the full railing height), back leg 5 thick and 40 long.
 - Test piece: the bare clip, 10 wide.
+- Rounded for the child: the profile's convex corners with 2.4 radius and the edges along both side faces with a 1 chamfer at 45 degrees (no supports); the slot's inner corners stay sharp. The hammer and shield holders do the same.
 
 ### Hammer holder
 
