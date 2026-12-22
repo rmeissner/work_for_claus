@@ -1,4 +1,4 @@
-"""Holders that clip over a bed railing, for a toy hammer and shield: so far the weapon holder.
+"""Holders that clip over a bed railing, for a toy hammer and shield.
 
 Run from the repository root: ``python models/thor-holder/generate.py``.
 All dimensions are in millimeters. The clip is a side profile: X points away from the bed
@@ -9,6 +9,9 @@ The weapon holder, for the hammer and the axe, comes with three gaps for the han
 two mirrored halves glued together: one has pins on its joint face, the other the holes for
 them. A half is built with its outer side face on Z = 0 and its joint face on top, as it
 prints.
+
+The shield holder is one part: a hook for the shield's handle with a stop below it, which
+touches the shield's back so that it can't swing around the handle.
 """
 
 import sys
@@ -66,15 +69,40 @@ PIN_POSITIONS = ((-14.0, 3.0), (3.0, -25.0), (3.0, -72.0))
 PIN_DIAMETER = HOLE_DIAMETER  # of pins and holes alike: a tight fit, to be sanded
 PIN_BEVEL = 0.4  # 45 degree lead-in on the pin's tip
 
+# The toy shield. Its horizontal handle lies in the hook, behind it is the shield's plate.
+SHIELD_HANDLE_DIAMETER = 25.0
+SHIELD_HANDLE_LENGTH = 80.0  # free length between its mounts
+SHIELD_GAP = 30.0  # between the handle and the back of the plate
+SHIELD_THICKNESS = 20.0
+SHIELD_DIAMETER = 300.0  # only an example for the preview; shape and size are unknown
+MOUNT_LENGTH = 10.0  # of the stand-in's handle mounts, along the handle
+
+HOOK_WIDTH = 50.0  # along the railing
+BOWL_DIAMETER = 26.5  # round seat for the handle, open from above
+BOWL_Y = -32.0  # its center
+HOOK_LIP_THICKNESS = 8.0
+HOOK_LIP_HEIGHT = 6.0  # above the bowl's center
+STOP_HEIGHT = 8.0  # of the stop's face, up from the plate's bottom
+STOP_CLEARANCE = 1.0  # to the shield's back, which the stop expects to be flat
+
+BOWL_X = FRONT_THICKNESS + BOWL_DIAMETER / 2  # the bowl reaches back to the plate
+# The handle rests on the bottom of the bowl.
+SHIELD_HANDLE_Y = BOWL_Y - (BOWL_DIAMETER - SHIELD_HANDLE_DIAMETER) / 2
+SHIELD_BACK_X = BOWL_X + SHIELD_HANDLE_DIAMETER / 2 + SHIELD_GAP
+STOP_REACH = SHIELD_BACK_X - STOP_CLEARANCE
+
 PLATE_GAP = 6.0
 RAILING_PREVIEW_LENGTH = 200.0
 HOLDER_RED = (200, 40, 40)
 WOOD = (214, 172, 112)
 HEAD_GREY = (150, 150, 158)
 HANDLE_BROWN = (110, 70, 40)
+SHIELD_BLUE = (40, 80, 170)
 
 TEST_OUTPUT = Path(__file__).with_name("test-clip.stl")
 HAMMER_PREVIEW_OUTPUT = Path(__file__).with_name("hammer-preview.stl")
+SHIELD_OUTPUT = Path(__file__).with_name("shield-holder.stl")
+SHIELD_PREVIEW_OUTPUT = Path(__file__).with_name("shield-preview.stl")
 
 
 def _rectangle(x0: float, y0: float, x1: float, y1: float) -> CrossSection:
@@ -128,6 +156,13 @@ def assert_clears_railing(holder: Manifold) -> None:
     overlap = (holder ^ railing).volume()
     if overlap > MAX_OVERLAP:
         raise ValueError(f"holder overlaps the railing by {overlap:.2f} mm³")
+
+
+def assert_clears_toy(holder: Manifold, toy: Manifold, name: str) -> None:
+    """Raise ``ValueError`` if the holder cuts the toy's stand-in."""
+    overlap = (holder ^ toy).volume()
+    if overlap > MAX_OVERLAP:
+        raise ValueError(f"holder overlaps the {name} by {overlap:.2f} mm³")
 
 
 def test_clip() -> Manifold:
@@ -210,9 +245,58 @@ def hammer_stand_in() -> tuple[Manifold, Manifold]:
     return head, handle.rotate((90, 0, 0)).translate((x, SEAT_Y, 0))
 
 
-def upright(part: Manifold) -> Manifold:
-    """From profile coordinates to standing as on the bed, the hammer's end on Z = 0."""
-    return part.rotate((90, 0, 0)).translate((0, 0, HANDLE_LENGTH - SEAT_Y))
+def shield_profile() -> CrossSection:
+    """The clip with a hook: a round bowl behind a lip, braced out to the stop."""
+    bowl_front = FRONT_THICKNESS + BOWL_DIAMETER
+    lip_front = bowl_front + HOOK_LIP_THICKNESS
+    lip_top = BOWL_Y + HOOK_LIP_HEIGHT
+    hook = CrossSection(
+        [
+            [
+                (0, -FRONT_LENGTH),
+                (STOP_REACH, -FRONT_LENGTH),
+                (STOP_REACH, STOP_HEIGHT - FRONT_LENGTH),
+                (lip_front, BOWL_Y),
+                (lip_front, lip_top),
+                (0, lip_top),
+            ]
+        ]
+    )
+    bowl = CrossSection.circle(BOWL_DIAMETER / 2, CIRCLE_SEGMENTS)
+    mouth = _rectangle(FRONT_THICKNESS, BOWL_Y, bowl_front, TOP_THICKNESS)
+    opening = bowl.translate((BOWL_X, BOWL_Y)) + mouth
+    # Opened before rounding, so the lip's inner corner gets rounded as well.
+    rounded = round_corners(clip_profile() + hook - opening, CORNER_RADIUS)
+    # As in clip_profile: keep the slot and the handle's seat free of slivers.
+    slot = _rectangle(-SLOT_WIDTH, -FRONT_LENGTH, 0, 0)
+    return rounded - slot - opening
+
+
+def shield_stand_in() -> tuple[Manifold, Manifold, Manifold]:
+    """Plate, handle and mounts of the shield where they hang, in profile coordinates."""
+    plate = Manifold.cylinder(
+        SHIELD_THICKNESS, SHIELD_DIAMETER / 2, circular_segments=CIRCLE_SEGMENTS
+    )
+    plate = plate.rotate((0, 90, 0)).translate((SHIELD_BACK_X, SHIELD_HANDLE_Y, 0))
+    r = SHIELD_HANDLE_DIAMETER / 2
+    handle = Manifold.cylinder(
+        SHIELD_HANDLE_LENGTH, r, circular_segments=CIRCLE_SEGMENTS, center=True
+    ).translate((BOWL_X, SHIELD_HANDLE_Y, 0))
+    mount = Manifold.cube(
+        (SHIELD_BACK_X - BOWL_X + r, SHIELD_HANDLE_DIAMETER, MOUNT_LENGTH)
+    ).translate((BOWL_X - r, SHIELD_HANDLE_Y - r, SHIELD_HANDLE_LENGTH / 2))
+    return plate, handle, mount + mount.mirror((0, 0, 1))
+
+
+def upright(part: Manifold, lowest_y: float) -> Manifold:
+    """From profile coordinates to standing as on the bed, ``lowest_y`` on Z = 0."""
+    return part.rotate((90, 0, 0)).translate((0, 0, -lowest_y))
+
+
+def railing_piece() -> Manifold:
+    """The piece of railing in the previews, in profile coordinates."""
+    piece = extrude(railing_profile(), RAILING_PREVIEW_LENGTH)
+    return piece.translate((0, 0, -RAILING_PREVIEW_LENGTH / 2))
 
 
 def build_weapon_holder(body: Manifold, gap: float) -> Manifold:
@@ -235,9 +319,7 @@ def build_weapon_holder(body: Manifold, gap: float) -> Manifold:
     holder = left + right
     head, handle = hammer_stand_in()
     assert_clears_railing(holder)
-    overlap = (holder ^ (head + handle)).volume()
-    if overlap > MAX_OVERLAP:
-        raise ValueError(f"holder overlaps the hammer by {overlap:.2f} mm³")
+    assert_clears_toy(holder, head + handle, "hammer")
 
     name = f"weapon-holder-{gap:.0f}mm"
     output = Path(__file__).with_name(f"{name}.stl")
@@ -248,16 +330,14 @@ def build_weapon_holder(body: Manifold, gap: float) -> Manifold:
 
 def write_hammer_preview(holder: Manifold) -> None:
     """Write the preview of the holder on the railing with the hammer in it."""
-    railing = extrude(railing_profile(), RAILING_PREVIEW_LENGTH).translate(
-        (0, 0, -RAILING_PREVIEW_LENGTH / 2)
-    )
     head, handle = hammer_stand_in()
+    lowest_y = SEAT_Y - HANDLE_LENGTH  # the end of the hammer's handle
     write_colored_stl(
         [
-            (upright(holder), HOLDER_RED),
-            (upright(railing), WOOD),
-            (upright(head), HEAD_GREY),
-            (upright(handle), HANDLE_BROWN),
+            (upright(holder, lowest_y), HOLDER_RED),
+            (upright(railing_piece(), lowest_y), WOOD),
+            (upright(head, lowest_y), HEAD_GREY),
+            (upright(handle, lowest_y), HANDLE_BROWN),
         ],
         HAMMER_PREVIEW_OUTPUT,
         "hammer-preview",
@@ -265,9 +345,38 @@ def write_hammer_preview(holder: Manifold) -> None:
     print(f"wrote {HAMMER_PREVIEW_OUTPUT}")
 
 
+def build_shield_holder() -> None:
+    """Check the shield holder and write it, lying on its side, and its preview."""
+    part = chamfered_prism(shield_profile(), HOOK_WIDTH)
+    assert_printable(part)
+    assert_supported(part)
+
+    holder = part.translate((0, 0, -HOOK_WIDTH / 2))
+    plate, handle, mounts = shield_stand_in()
+    assert_clears_railing(holder)
+    assert_clears_toy(holder, plate + handle + mounts, "shield")
+
+    write_stl(part, SHIELD_OUTPUT, "shield-holder")
+    print(f"wrote {SHIELD_OUTPUT}")
+    lowest_y = SHIELD_HANDLE_Y - SHIELD_DIAMETER / 2  # the shield's lower edge
+    write_colored_stl(
+        [
+            (upright(holder, lowest_y), HOLDER_RED),
+            (upright(railing_piece(), lowest_y), WOOD),
+            (upright(plate, lowest_y), SHIELD_BLUE),
+            (upright(handle, lowest_y), HANDLE_BROWN),
+            (upright(mounts, lowest_y), HEAD_GREY),
+        ],
+        SHIELD_PREVIEW_OUTPUT,
+        "shield-preview",
+    )
+    print(f"wrote {SHIELD_PREVIEW_OUTPUT}")
+
+
 def main() -> None:
     assert_rounded(clip_profile(), CORNER_RADIUS)
     assert_rounded(weapon_holder_profile(), CORNER_RADIUS)
+    assert_rounded(shield_profile(), CORNER_RADIUS)
     clip = test_clip()
     assert_printable(clip)
     assert_supported(clip)
@@ -279,6 +388,7 @@ def main() -> None:
         for body, gap in zip(half_bodies(), PRONG_GAPS, strict=True)
     ]
     write_hammer_preview(holders[0])  # the smallest gap fits the hammer best
+    build_shield_holder()
 
 
 if __name__ == "__main__":
