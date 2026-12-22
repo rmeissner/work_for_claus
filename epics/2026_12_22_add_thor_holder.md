@@ -15,7 +15,8 @@ Phases (stacked, one PR each):
 1. Railing clip and a small test piece to check the fit.
 2. Hammer holder.
 3. Shield holder.
-4. Remove this plan.
+4. Decoration, once the printed holders work on the bed.
+5. Remove this plan.
 
 ---
 
@@ -49,11 +50,12 @@ All dimensions in mm. Y points away from the bed, Z = 0 is the top edge of the r
 | Hammer handle | 25 diameter, 250 long |
 | Hammer head | 140 wide, 65 deep, 65 high |
 | Shield handle | 25 diameter, 80 long, horizontal |
-| Gap between shield and handle | about 30 |
+| Gap between the back of the shield and its handle | 30 (without the shield's plate) |
+| Shield plate | 20 at the thickest part |
 
 ### Railing clip
 
-- Slot 20.6 wide (0.6 play), top 6 thick.
+- Slot exactly 20 wide, so the clip sits tight on the railing; top 6 thick.
 - Front plate 6 thick and 80 long (the full railing height), back leg 5 thick and 40 long.
 - Test piece: the bare clip, 10 wide.
 
@@ -93,7 +95,6 @@ All dimensions in mm. Y points away from the bed, Z = 0 is the top edge of the r
 - Hook 50 wide (the handle is 80), 26.5 opening for the 25 handle.
 - The hook's lip is 8 thick, in the 30 gap behind the shield, and ends 6 above the handle's center.
 - The stop ends 1 before the shield's back, about 45 below the handle's center. The shield then leans about 1°.
-- The gap is only known roughly. At 25 the shield leans about 5° towards the bed, at 35 about 7° away from it. It still hangs in both cases.
 
 ### Files
 
@@ -139,9 +140,16 @@ Every phase adds its files to `project.json` and updates the description. Phases
 - **Files:** `generate.py`, `project.json`, `shield-holder.stl`, `shield-preview.stl`.
 - The hook with the stop, and the preview.
 
-### Phase 4: Remove the plan
+### Phase 4: Decoration
 
-- **Depends on:** phases 1 to 3. **Parallel:** no.
+- **Depends on:** phases 2 and 3, printed and tried on the bed by the user. This phase does not start before the user confirms that the design works. **Parallel:** no.
+- **Files:** `generate.py`, `project.json` and the STLs of both holders.
+- Decorate the holders to match the theme (for example runes or lightning). The motifs and where they go are agreed with the user at the start of the phase.
+- The decoration changes neither the fit nor the strength, and the holders still print without supports.
+
+### Phase 5: Remove the plan
+
+- **Depends on:** phases 1 to 4. **Parallel:** no.
 - Check that every phase is implemented, then delete this file.
 
 ---
@@ -150,19 +158,22 @@ Every phase adds its files to `project.json` and updates the description. Phases
 
 ### Open questions
 
-None. The mounting, the direction of the shield's handle and the PR strategy are settled.
+| # | Question | Needed before | Why it matters |
+| --- | --- | --- | --- |
+| 1 | Is the **back** of the shield flat 45 below the handle, where the stop touches it? | Phase 3 | If the back is curved there, the stop gets longer or shorter. |
+| 2 | Which decoration, and where? | Phase 4 | See phase 4. |
 
 ### Assumptions to validate
 
-Please check these on the bed and the toys. A wrong one changes the design.
-
 | # | Assumption | Needed before | If it is wrong |
 | --- | --- | --- | --- |
-| 1 | The top edge of the railing is free, and there is at least 6 of space between the railing and the mattress, down to 40 below the top edge. | Phase 1 | The back leg gets thinner or shorter. |
-| 2 | The railing is 20 thick where the clip sits, so it fits the 20.6 slot. | Phase 2 (print the test piece from phase 1) | The slot width changes. |
-| 3 | The back of the shield is flat 45 below the handle, where the stop touches it. | Phase 3 | The stop gets longer or shorter. |
-| 4 | The gap between the shield and its handle is about 30 ("about 3 cm"). | Phase 3 | Between 25 and 35 the shield only leans a bit. Outside of that, the hook and the stop change. |
-| 5 | The shield's handle has 80 of free length between its ends, so the 50 wide hook has 15 on each side. | Phase 3 | The hook gets narrower. |
+| 1 | The exactly 20 wide slot fits over the railing. Printed slots often come out slightly narrower. | Printing the holders of phases 2 and 3 (print the test piece from phase 1) | The slot width changes, one constant for all holders. |
+
+### Validated by the user
+
+- The top edge of the railing is free, with at least 6 of space between the railing and the mattress, down to 40 below the top edge.
+- The gap between the back of the shield and its handle is 30.
+- The shield's handle has 80 of free length between its ends, so the 50 wide hook has 15 on each side.
 
 ### Assumptions that need no validation
 
@@ -171,4 +182,3 @@ These are decisions for this plan. Comment if you disagree.
 - The holders hang on the outside of the bed. The hammer holder sticks out about 81 from the railing, so it should not hang above the ladder or where someone sleeps or sits below.
 - The holders carry the toys only. They are not meant to hold a child who pulls or climbs on them.
 - Material: PLA, like the other models. The print settings are decided in phases 2 and 3.
-- No decoration (runes, lightning) is planned.
