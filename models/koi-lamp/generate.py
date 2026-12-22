@@ -131,6 +131,8 @@ FILL_THICK = (
     0.1  # the colored fill of the preview is a film this thick on each stamp floor
 )
 PINK, WHITE, DARK = (240, 130, 160), (245, 245, 245), (50, 20, 40)
+# The optional base plate: a water lily, printed in one color (GOLD suggested).
+GOLD = (212, 175, 55)
 CONNECTOR_GREY, SHADE_GREY = (150, 150, 150), (210, 210, 215)
 
 DIRECTORY = Path(__file__).parent
@@ -138,6 +140,8 @@ COMBINED_OUTPUT = DIRECTORY / "combined.stl"
 PREVIEW_OUTPUT = DIRECTORY / "preview-with-connector.stl"
 PLATE_OUTPUT = DIRECTORY / "koi-lamp.stl"
 PLATE_GAP = 6.0
+BASE_OUTPUT = DIRECTORY / "base-plate.stl"
+INSERT_OUTPUT = DIRECTORY / "ring-insert.stl"
 
 
 def smoothstep(u: float) -> float:
@@ -786,6 +790,399 @@ def check(
     return (*assert_supported(body), *check_stamps(stamps, pockets))
 
 
+# Optional base plate: a water lily blossom that the mouth of the lamp presses onto, with
+# the cable as its stem. A ring with crush ribs inside the mouth locates the lamp and holds
+# it by a press fit; a little glue holds it for good. The shade, the connector and the LED kit (TOP_MASS, with their middle TOP_HEIGHT
+# above the top of the stand) make the stand top-heavy; the blossom widens the footprint
+# until it tips no sooner than the penguin lamp with its tail does (PENGUIN_TIP, degrees).
+BASE_THICKNESS = 6.2  # around the pocket
+# Two tiers of pointed petals, both solid from the table up, so nothing overhangs. The
+# inner tier stands half a petal turned on the outer one. One inner petal is left out at
+# the back (+y), where the cable leaves between two outer petals.
+PETALS = 14
+BASE_HEART = 33.0  # radius of the solid middle under the petals
+TIP_ROUND, PETAL_CHAMFER = 1.5, 0.8
+
+
+class Petal(NamedTuple):
+    """One tier: (distance from the middle, half width) along a petal, its length, the
+    height of its midrib line up to ``flat`` and at the tip, and where the midrib runs."""
+
+    widths: tuple[tuple[float, float], ...]
+    length: float
+    flat: float
+    height: float
+    tip_height: float
+    midrib: tuple[float, float]
+
+
+OUTER = Petal(
+    ((18, 4.0), (28, 7.2), (37, 8.6), (42, 7.6), (47, 5.6), (51, 3.8)),
+    56.0, 38.0, 6.2, 3.0, (39.0, 51.0),
+)  # fmt: skip
+INNER = Petal(
+    ((18, 3.5), (27, 6.0), (33, 6.6), (37, 5.9), (41, 4.3), (44, 2.9)),
+    48.0, 31.0, 8.2, 5.8, (33.8, 43.0),
+)  # fmt: skip
+MIDRIB_DEPTH, MIDRIB_FLOOR = 0.4, 0.55  # floor: half the width of the floor
+BASE_POCKET_DEPTH, BASE_POCKET_PLAY = 1.8, 0.3  # the mouth bead sits in a round pocket
+BASE_HOLE = 20.0  # as wide as the cable channel: the plug of the LED kit passes
+BASE_GROOVE = (
+    4.6,
+    3.2,
+)  # width and depth of the cable groove in the bottom, from the hole to the back
+# A key on the pocket floor at the back fills the cable notch of the mouth, so the koi
+# cannot turn on the plate; the cable goes through the hole in the middle instead.
+KEY_PLAY, KEY_GAP, KEY_CHAMFER = 0.2, 0.3, 0.4  # per side; below the notch's top
+# A closed ring on the pocket floor stands inside the mouth. Thin crush ribs on its
+# outside press into the smooth inner wall; they give way or shave off when the koi is
+# pushed on, which takes up the differences between prints. Above RIB_FULL they run out
+# into the ring, to lead the koi in. The key is joined to the ring.
+RING_CLEARANCE, RING_WALL, RING_HEIGHT = 0.25, 2.2, 5.5  # over the pocket floor
+RING_CHAMFER = 0.8  # of the outer top edge, at 45 degrees
+RIBS, RIB_WIDTH, RIB_GRIP, RIB_FULL = 10, 1.2, 0.2, 3.0  # none at the back
+# A ring like it as a part of its own, nearly line to line with the wall so the lamp cannot
+# move on it, to glue into the pocket of a plate printed with the
+# earlier spring fingers (at STUB_ANGLES) once they have broken off: notches in its
+# underside clear what is left of them. Its key tab starts outside the ring, so the ring
+# needs no gap. Spacers between the ring and the wall of the pocket center it while the
+# glue sets; they go between the ribs.
+INSERT_CLEARANCE = 0.1  # per side; the ribs reach as far into the wall as above
+STUB_ANGLES = (45.0, 135.0, 225.0, 315.0)
+NOTCH_WIDTH, NOTCH_HEIGHT = 9.6, 1.0  # the fingers were 8 mm wide
+# A groove across the top marks the side that goes to the key: the notches fit four ways,
+# but turned a quarter a rib would meet the key and the spacers.
+MARK_WIDTH, MARK_DEPTH = 1.2, 0.6
+SPACER_ANGLES = (54.0, 126.0, 234.0, 306.0)  # halfway between two ribs
+SPACER_PLAY, SPACER_LENGTH = 0.05, 9.0  # per side; along its arc
+SPACER_HEIGHT, SPACER_CHAMFER = 5.5, 0.4  # over the floor; of its bottom edges
+TAB_LENGTH, TAB_THICKNESS, TAB_HEIGHT = 5.0, 2.0, 5.0  # to pull a spacer out
+MOUTH_RADIUS = NECK_RADIUS - WALL  # inside of the mouth: a plain cylinder up to NECK_Z
+TOP_MASS, TOP_HEIGHT = (
+    (80.0, 150.0),
+    40.0,
+)  # g of shade, connector and LED; mm over the top
+PENGUIN_TIP = 19.5
+
+
+def build_key() -> Manifold:
+    """The tab that fits the cable notch: from the locating ring to the wall of the
+    pocket, with a chamfer on top."""
+    width = CABLE_GROOVE[0] - 2 * KEY_PLAY
+    height = CABLE_GROOVE[1] - KEY_GAP
+    start = MOUTH_RADIUS - RING_CLEARANCE - 0.1
+    end = lip_radius() + BASE_POCKET_PLAY + 0.1
+    floor = BASE_THICKNESS - BASE_POCKET_DEPTH
+    foot = Manifold.cube((width, end - start, height - KEY_CHAMFER + 0.1)).translate(
+        (-width / 2, start, floor - 0.1)
+    )
+    top = Manifold.cube(
+        (width - 2 * KEY_CHAMFER, end - start - 2 * KEY_CHAMFER, 0.01)
+    ).translate((-width / 2 + KEY_CHAMFER, start + KEY_CHAMFER, floor + height - 0.01))
+    upper = Manifold.cube((width, end - start, 0.01)).translate(
+        (-width / 2, start, floor + height - KEY_CHAMFER - 0.01)
+    )
+    return foot + Manifold.batch_hull([upper, top])
+
+
+def build_ring(clearance: float = RING_CLEARANCE) -> Manifold:
+    """The locating ring, without its ribs, ``clearance`` inside the wall of the mouth."""
+    floor = BASE_THICKNESS - BASE_POCKET_DEPTH
+    outer = MOUTH_RADIUS - clearance
+    profile = [
+        (outer - RING_WALL, -0.1),
+        (outer, -0.1),
+        (outer, RING_HEIGHT - RING_CHAMFER),
+        (outer - RING_CHAMFER, RING_HEIGHT),
+        (outer - RING_WALL, RING_HEIGHT),
+    ]
+    return Manifold.revolve(CrossSection([[(r, floor + z) for r, z in profile]]), 360)
+
+
+def build_ribs(clearance: float = RING_CLEARANCE) -> Manifold:
+    """The crush ribs: triangular in cross section, running out at the top."""
+    floor = BASE_THICKNESS - BASE_POCKET_DEPTH
+    outer = MOUTH_RADIUS - clearance
+    tip = MOUTH_RADIUS + RIB_GRIP
+    half = RIB_WIDTH / 2
+    points = [
+        (r, y, floor + z)
+        for z in (-0.1, RIB_FULL)
+        for r, y in ((outer - 0.1, -half), (tip, 0.0), (outer - 0.1, half))
+    ]
+    points.append((outer - RING_CHAMFER, 0.0, floor + RING_HEIGHT))
+    rib = Manifold.hull_points(points)
+    return Manifold.batch_boolean(
+        [rib.rotate((0, 0, 90 + 360 * (i + 0.5) / RIBS)) for i in range(RIBS)],
+        OpType.Add,
+    )
+
+
+def reach(part: Manifold) -> float:
+    """How far ``part`` extends from the axis."""
+    v = part.to_mesh().vert_properties
+    return float(np.hypot(v[:, 0], v[:, 1]).max())
+
+
+def check_ring(body: Manifold, base: Manifold) -> None:
+    """The ring stays clear of the mouth and inside its straight part; only the ribs press
+    into the wall, by 0.1 to 0.3 mm."""
+    seated = body.translate((0, 0, BASE_THICKNESS - BASE_POCKET_DEPTH))
+
+    if RING_HEIGHT >= NECK_Z:
+        raise ValueError("the ring is higher than the straight wall of the mouth")
+    if not 0.15 <= MOUTH_RADIUS - reach(build_ring()) <= 0.4:
+        raise ValueError("the ring does not have its clearance in the mouth")
+    if not 0.1 <= reach(build_ribs()) - MOUTH_RADIUS <= 0.3:
+        raise ValueError("the ribs do not press by 0.1 to 0.3 mm")
+    if (build_ring() ^ seated).volume() > 0.001:
+        raise ValueError("the ring touches the koi")
+    if (base ^ seated ^ build_ribs()).volume() < 0.5:
+        raise ValueError("the ribs do not press on the koi")
+
+
+def build_insert() -> Manifold:
+    """The ring with its ribs as a part to glue in, in place on z = 0. It prints upside
+    down, so the notches need no bridges."""
+    floor = BASE_THICKNESS - BASE_POCKET_DEPTH
+    ring = build_ring(INSERT_CLEARANCE) + build_ribs(INSERT_CLEARANCE)
+    ring = ring.translate((0, 0, -floor))
+    notch = Manifold.cube((8.0, NOTCH_WIDTH, NOTCH_HEIGHT + 1)).translate(
+        (MOUTH_RADIUS - RING_CLEARANCE - 5.0, -NOTCH_WIDTH / 2, -1)
+    )
+    notches = Manifold.batch_boolean(
+        [notch.rotate((0, 0, a)) for a in STUB_ANGLES], OpType.Add
+    )
+    mark = Manifold.cube((MARK_WIDTH, 8.0, 1.0)).translate(
+        (-MARK_WIDTH / 2, MOUTH_RADIUS - 5.0, RING_HEIGHT - MARK_DEPTH)
+    )
+    return ring.trim_by_plane((0, 0, 1), 0.0) - notches - mark
+
+
+def build_spacer() -> Manifold:
+    """One spacer in place at angle 0 on z = 0: an arc that fills the gap between ring and
+    pocket wall, with a grip tab on top."""
+    inner = MOUTH_RADIUS - INSERT_CLEARANCE + SPACER_PLAY
+    outer = lip_radius() + BASE_POCKET_PLAY - SPACER_PLAY
+    middle = (inner + outer) / 2
+    c, h = SPACER_CHAMFER, SPACER_HEIGHT
+
+    def arc(profile: list[tuple[float, float]], length: float) -> Manifold:
+        span = math.degrees(length / middle)
+        solid = Manifold.revolve(CrossSection([profile]), 360, span)
+        return solid.rotate((0, 0, -span / 2))
+
+    block = [
+        (inner + c, 0),
+        (outer - c, 0),
+        (outer, c),
+        (outer, h),
+        (inner, h),
+        (inner, c),
+    ]
+    half = TAB_THICKNESS / 2
+    tab = [
+        (middle - half, h - 0.1),
+        (middle + half, h - 0.1),
+        (middle + half, h + TAB_HEIGHT),
+        (middle - half, h + TAB_HEIGHT),
+    ]
+    return arc(block, SPACER_LENGTH) + arc(tab, TAB_LENGTH)
+
+
+def check_insert(body: Manifold, base: Manifold) -> None:
+    """The insert sits in the mouth nearly line to line, only its ribs pressing into the
+    wall. The spacers fit between it and the wall of the pocket, clear of its ribs and of
+    the key."""
+    floor = BASE_THICKNESS - BASE_POCKET_DEPTH
+    insert = build_insert().translate((0, 0, floor))
+    if not 0 < MOUTH_RADIUS - reach(build_ring(INSERT_CLEARANCE)) <= 0.15:
+        raise ValueError("the insert is loose in the mouth")
+    if not 0.1 <= reach(insert) - MOUTH_RADIUS <= 0.3:
+        raise ValueError("the ribs of the insert do not press by 0.1 to 0.3 mm")
+    seated = body.translate((0, 0, floor))
+    if (insert ^ seated - build_ribs(INSERT_CLEARANCE)).volume() > 0.01:
+        raise ValueError("the insert collides with the koi")
+    for angle in SPACER_ANGLES:
+        spacer = build_spacer().rotate((0, 0, angle)).translate((0, 0, floor))
+        if (spacer ^ (base + insert)).volume() > 0.001:
+            raise ValueError(f"the spacer at {angle} degrees does not fit")
+
+
+def petal_angles(petal: Petal) -> list[float]:
+    """Directions of the petals of a tier in degrees; 90 is the back."""
+    if petal is OUTER:
+        return [90 + 360 * (i + 0.5) / PETALS for i in range(PETALS)]
+    return [90 + 360 * i / PETALS for i in range(1, PETALS)]
+
+
+def petal_height(petal: Petal, u: float) -> float:
+    """Height of the midrib line of a petal ``u`` from the middle of the blossom."""
+    share = max(u - petal.flat, 0.0) / (petal.length - petal.flat)
+    return petal.height - (petal.height - petal.tip_height) * share
+
+
+def build_petal(petal: Petal) -> Manifold:
+    """A lance-shaped petal along +x with chamfered edges and a rounded tip: convex, so it
+    is the hull of its cross-sections."""
+    end = petal.length - TIP_ROUND
+    cap = [
+        (end + TIP_ROUND * math.sin(a), TIP_ROUND * math.cos(a))
+        for a in np.linspace(0, math.pi / 2, 6)
+    ]
+    points = []
+    for u, half in (*petal.widths, (petal.flat, None), *cap):
+        if half is None:  # the kink of the midrib line
+            points.append((u, 0.0, petal_height(petal, u)))
+            continue
+        h = petal_height(petal, u)
+        for side in (-1, 1):
+            points += [
+                (u, side * half, 0.0),
+                (u, side * half, h - PETAL_CHAMFER),
+                (u, side * max(half - PETAL_CHAMFER, 0.0), h),
+            ]
+    return Manifold.hull_points(points)
+
+
+def midrib_tool(petal: Petal, thickness: float | None = None) -> Manifold:
+    """The tool that debosses the midrib of a petal along +x, or with ``thickness`` a film
+    of that height on its floor (the darker line of the preview)."""
+    height = thickness or MIDRIB_DEPTH + 2.0
+    cone = Manifold.cylinder(height, MIDRIB_FLOOR, MIDRIB_FLOOR + height, 12)
+    start, end = petal.midrib
+    stations = [start, *([petal.flat] if start < petal.flat < end else []), end]
+    cones = [
+        cone.translate((u, 0, petal_height(petal, u) - MIDRIB_DEPTH)) for u in stations
+    ]
+    return Manifold.batch_boolean(
+        [Manifold.batch_hull(pair) for pair in pairwise(cones)], OpType.Add
+    )
+
+
+def around(part: Manifold, petal: Petal) -> Manifold:
+    """``part``, drawn along +x, on every petal of a tier."""
+    return Manifold.batch_boolean(
+        [part.rotate((0, 0, a)) for a in petal_angles(petal)], OpType.Add
+    )
+
+
+def build_midribs(thickness: float | None = None) -> Manifold:
+    """The midribs of both tiers; those of the outer petals end at the inner ones."""
+    inner = around(build_petal(INNER), INNER)
+    return (
+        around(midrib_tool(OUTER, thickness), OUTER)
+        - inner
+        + around(midrib_tool(INNER, thickness), INNER)
+    )
+
+
+def pocket_cut() -> Manifold:
+    return Manifold.cylinder(
+        20, lip_radius() + BASE_POCKET_PLAY, circular_segments=128
+    ).translate((0, 0, BASE_THICKNESS - BASE_POCKET_DEPTH))
+
+
+def build_petals() -> Manifold:
+    """The solid middle and the two tiers of petals, without any detail."""
+    heart = Manifold.cylinder(BASE_THICKNESS, BASE_HEART, circular_segments=128)
+    return Manifold.batch_boolean(
+        [
+            heart,
+            around(build_petal(OUTER), OUTER),
+            around(build_petal(INNER), INNER),
+        ],
+        OpType.Add,
+    )
+
+
+def build_base() -> Manifold:
+    """The blossom: two tiers of petals with midribs, the pocket for
+    the mouth, the hole in the middle, a groove in the bottom from the hole to the back for
+    the cable, the key that fills the notch of the mouth and the ring with its ribs."""
+    blossom = build_petals() - build_midribs()
+    hole = Manifold.cylinder(20, BASE_HOLE / 2, circular_segments=64).translate(
+        (0, 0, -1)
+    )
+    width, depth = BASE_GROOVE
+    groove = Manifold.cube((width, OUTER.length, depth + 1)).translate(
+        (-width / 2, 0, -1)
+    )
+    cut = blossom - pocket_cut() - hole - groove
+    return cut + build_key() + build_ring() + build_ribs()
+
+
+def base_colors(base: Manifold) -> list[tuple[Manifold, tuple[int, int, int]]]:
+    """The base plate in the colors of the preview: gold, with the midribs in the pink of
+    the koi, to be drawn with an acrylic pen."""
+    return [(base, GOLD), (build_midribs(FILL_THICK) - base, PINK)]
+
+
+def centroid(part: Manifold) -> np.ndarray:
+    """Center of mass of ``part`` as if it were solid."""
+    mesh = part.to_mesh()
+    v = mesh.vert_properties[:, :3].astype(float)
+    a, b, c = (v[mesh.tri_verts[:, i]] for i in range(3))
+    volume = np.einsum("ij,ij->i", a, np.cross(b, c)) / 6
+    return (volume[:, None] * (a + b + c) / 4).sum(0) / volume.sum()
+
+
+def check_key(body: Manifold, base: Manifold) -> None:
+    """The key is narrower and lower than the notch, sits in it without touching the koi,
+    stops the koi from turning and leaves enough material over the groove."""
+    x0, _, _, x1, _, z1 = build_key().bounding_box()
+    floor = BASE_THICKNESS - BASE_POCKET_DEPTH
+    if (
+        x1 - x0 > CABLE_GROOVE[0] - 2 * KEY_PLAY + 1e-6
+        or z1 - floor > CABLE_GROOVE[1] - KEY_GAP + 1e-6
+    ):
+        raise ValueError("the key does not fit into the cable notch")
+    seated = body.translate((0, 0, floor))
+    if (base ^ seated - build_ribs()).volume() > 0.01:
+        raise ValueError("the koi collides with the base plate")
+    for angle in (-3.0, 3.0):
+        if (build_key() ^ seated.rotate((0, 0, angle))).volume() < 0.1:
+            raise ValueError("the key does not stop the koi from turning")
+    width, depth = BASE_GROOVE
+    start, end = BASE_HOLE / 2 + 1.0, OUTER.flat  # past the notch of the outer petals
+    roof = Manifold.cube((width, end - start, MIN_MATERIAL - 0.01)).translate(
+        (-width / 2, start, depth)
+    )
+    if (roof - base).volume() > 0.01:
+        raise ValueError("the groove leaves too little of the plate")
+
+
+def edge_distance(foot: Manifold, point: np.ndarray) -> float:
+    """Distance from ``point`` (x, y) to the nearest edge of the support polygon, the hull
+    of everything that touches the table: the line the stand tips over."""
+    a = max(foot.slice(0.05).hull().to_polygons(), key=len)  # counterclockwise
+    d = np.roll(a, -1, axis=0) - a
+    p = point - a
+    return ((d[:, 0] * p[:, 1] - d[:, 1] * p[:, 0]) / np.hypot(*d.T)).min()
+
+
+def tip_angles(
+    parts: dict[str, Manifold], pegs: float, base: Manifold | None
+) -> dict[float, float]:
+    """Tip angle in degrees of the stand for each mass on top, without or with the base:
+    atan(distance from the balance point to the edge of the support / its height)."""
+    lift = 0.0 if base is None else BASE_THICKNESS - BASE_POCKET_DEPTH
+    items = [(p, centroid(p) + np.array([0, 0, lift])) for p in parts.values()]
+    items = [(material_grams([p]), c) for p, c in items]
+    items.append((pegs, np.array([0.0, 0.0, HEIGHT + lift])))
+    if base is not None:
+        items.append((material_grams([base]), centroid(base)))
+    result = {}
+    foot = parts["body"] if base is None else base
+    for top in TOP_MASS:
+        everything = [*items, (top, np.array([0.0, 0.0, HEIGHT + TOP_HEIGHT + lift]))]
+        mass = sum(m for m, _ in everything)
+        com = sum(m * c for m, c in everything) / mass
+        edge = edge_distance(foot, com[:2])
+        result[top] = math.degrees(math.atan2(edge, com[2]))
+    return result
+
+
 def eye_frame() -> np.ndarray:
     """From the right eye's own frame (+z out of the head) onto the head."""
     p, n, t = frame(body_point, -90 + EYE_U, EYE_Z)
@@ -865,6 +1262,19 @@ def main() -> None:
     gaps = check_assembly(parts, shade)
     check_connector(parts, connector, MIN_PIECE_VOLUME)
     fills = body_fills(blank, stamps, rays)
+    base = build_base()
+    lift = BASE_THICKNESS - BASE_POCKET_DEPTH
+    for name, part in parts.items():
+        overlap = (base ^ part.translate((0, 0, lift))) - build_ribs()
+        if overlap.volume() > MIN_PIECE_VOLUME:
+            raise ValueError(f"the {name} overlaps the base plate")
+    check_key(body, base)
+    check_ring(body, base)
+    check_insert(body, base)
+    pegs = 2 * material_grams([build_peg()])  # two pegs, in the top of the stand
+    tips = {False: tip_angles(parts, pegs, None), True: tip_angles(parts, pegs, base)}
+    if tips[True][TOP_MASS[0]] < PENGUIN_TIP:
+        raise ValueError(f"the base plate tips at {tips[True]} degrees")
     both = lambda part: part.transform(m) + left(part.transform(m))  # noqa: E731
     layers = [
         (body, PINK),
@@ -872,9 +1282,15 @@ def main() -> None:
         (fills, WHITE),
         (both(eye_fill), DARK),
     ]
-    write_colored_stl(layers, COMBINED_OUTPUT, "combined")
+    # The preview shows the lamp on its optional water lily.
+    raised = lambda items: [(p.translate((0, 0, lift)), c) for p, c in items]  # noqa: E731
+    on_base = [*raised(layers), *base_colors(base)]
+    write_colored_stl(on_base, COMBINED_OUTPUT, "combined")
     write_colored_stl(
-        [*layers, (connector, CONNECTOR_GREY), (shade, SHADE_GREY)],
+        [
+            *on_base,
+            *raised([(connector, CONNECTOR_GREY), (shade, SHADE_GREY)]),
+        ],
         PREVIEW_OUTPUT,
         "preview-with-connector",
     )
@@ -895,6 +1311,18 @@ def main() -> None:
     if x1 - x0 > 220 or y1 - y0 > 220:
         raise ValueError("the print plate is larger than 220 x 220 mm")
     write_stl(plate, PLATE_OUTPUT, "koi-lamp")
+    assert_printable(base)
+    worst["base plate"] = assert_supported(base)
+    write_stl(base, BASE_OUTPUT, "koi-lamp base plate")
+    insert = on_bed(build_insert().rotate((180, 0, 0)))
+    spacer = build_spacer()
+    spacer = spacer.translate((-spacer.bounding_box()[0], 0, 0))
+    for name, part in (("ring insert", insert), ("spacer", spacer)):
+        assert_printable(part)
+        worst[name] = assert_supported(part)
+    inserts = layout_on_plate([insert, *[spacer] * len(SPACER_ANGLES)], PLATE_GAP)
+    assert_printable(inserts)
+    write_stl(inserts, INSERT_OUTPUT, "koi-lamp ring insert")
     x0, y0, z0, x1, y1, z1 = body.bounding_box()
     print(f"body {x1 - x0:.1f} x {y1 - y0:.1f} x {z1 - z0:.1f} mm")
     print(f"footprint {2 * lip_radius():.1f} mm, top {2 * radius(HEIGHT):.1f} mm")
@@ -914,6 +1342,24 @@ def main() -> None:
     text = ", ".join(f"{side} {d:.1f}" for side, d in edges.items())
     print(f"balance point to the edge of the support: {text} mm")
     print(f"material about {material_grams([body, *printed, peg, peg]):.0f} g")
+    x0, y0, z0, x1, y1, z1 = base.bounding_box()
+    print(
+        f"base plate {x1 - x0:.0f} x {y1 - y0:.0f} x {z1 - z0:.1f} mm, about {material_grams([base]):.0f} g"
+    )
+    print(
+        f"locating ring: {RING_CLEARANCE} mm clearance, {RIBS} ribs pressing {RIB_GRIP} mm"
+    )
+    x0, y0, _, x1, y1, _ = inserts.bounding_box()
+    print(
+        f"koi mouth inside {2 * MOUTH_RADIUS:.1f} mm, insert {2 * reach(build_ring(INSERT_CLEARANCE)):.1f} mm, over its ribs {2 * reach(insert):.1f} mm, pocket {2 * (lip_radius() + BASE_POCKET_PLAY):.1f} mm"
+    )
+    print(
+        f"ring insert plate {x1 - x0:.0f} x {y1 - y0:.0f} mm: ring {material_grams([insert]):.1f} g, {len(SPACER_ANGLES)} spacers {len(SPACER_ANGLES) * material_grams([spacer]):.1f} g"
+    )
+    for top in TOP_MASS:
+        print(
+            f"tip angle with {top:.0f} g on top: {tips[False][top]:.1f} degrees without, {tips[True][top]:.1f} with the base plate"
+        )
 
 
 if __name__ == "__main__":
