@@ -66,12 +66,14 @@ All dimensions in mm. Y points away from the bed, Z = 0 is the top edge of the r
   ┌──┐|head|                     |   head   |
   │  │|    |_                    |__________|
   │  ├┴────┴─┘ lip                 ██ || ██   prongs
-  │  │──────/                         ||
-     │  ||                            ||      handle
-     │  || handle
+  │  │      /                      ██ || ██
+     │    /    brace               ██ || ██   braces
+     │__/                             ||
+        || handle                     ||      handle
 ```
 
 - Two prongs, each 14 wide, with a 28 gap for the 25 handle (3 play). 56 wide in total.
+- Under each prong, a solid diagonal brace runs from the front end down to the bottom of the plate (80 below the top edge), so the prong can't bend down. It is as wide as the prong, so the handle still hangs freely between the two braces and no supports are needed.
 - The head rests on the prongs 40 below the railing's top edge, with 69 of depth for the 65 head.
 - A 10 high lip at the front: the hammer is lifted over it to take it out.
 - The handle hangs 22 in front of the plate, so it doesn't knock against the railing.
@@ -129,7 +131,7 @@ Every phase adds its files to `project.json` and updates the description. Phases
 
 - **Depends on:** phase 1. **Parallel:** possible with phase 3, not used (stacked).
 - **Files:** `generate.py`, `project.json`, `hammer-holder.stl`, `hammer-preview.stl`.
-- The prong profile, the two halves with pin holes, the pins, the print plate and the preview.
+- The prong profile with its brace, the two halves with pin holes, the pins, the print plate and the preview.
 
 ### Phase 3: Shield holder
 
