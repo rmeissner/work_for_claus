@@ -114,6 +114,7 @@ describe('App', () => {
       'RPS Flag Hunt',
       'Star Destroyer',
       'Star ornament',
+      "Thor's hammer and shield holder",
     ])
   })
 })

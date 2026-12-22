@@ -1,0 +1,11 @@
+{
+  "name": "Thor's hammer and shield holder",
+  "version": "0.1",
+  "description": "Holders to hang a toy hammer and shield on the railing of a high bed: each clips over the railing from above, without screws. The holders are coming in later versions.\nThe test piece is the bare clip, 10 mm wide: print it first and slide it over the railing (20 mm thick) to check the tight 20 mm slot before printing the holders. Corners and edges are rounded to be child friendly.\nPrint: PLA, lying on its side as in the file, no supports.",
+  "files": [
+    {
+      "file": "test-clip.stl",
+      "name": "Test piece"
+    }
+  ]
+}
