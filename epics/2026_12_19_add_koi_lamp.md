@@ -29,6 +29,8 @@ Print and finish:
 - The two side (pectoral) fins are part of the body.
 - The two eyes are the only separate parts. They clip in with a pin and
   are glued.
+- The stand is top-heavy with the shade on (it tips at about 12 degrees),
+  so an optional base plate shaped like a water lily blossom holds it by the mouth.
 
 Steps (stacked PRs):
 
@@ -40,7 +42,8 @@ Steps (stacked PRs):
    and the print plate.
 4. Replace part of the scales with stamped Japanese motifs (Osaka Castle, a pagoda,
    a torii gate, Tokyo Tower) and sakura blossoms.
-5. Remove this plan.
+5. Add an optional base plate under the mouth that makes the stand stable.
+6. Remove this plan.
 
 ---
 
@@ -285,19 +288,75 @@ another.
   single parts are not committed; they can be taken from the print plate.
 - **Size:** about 250 to 300 lines of Python, mostly the motif outlines.
 
-### Phase 5: Remove the plan
+### Phase 5: Optional base plate
 
-- **Depends on:** phases 1 to 4.
+- **Depends on:** phase 4. Cannot run in parallel.
+- The koi stands on a mouth only 58 mm across, and the shade, the
+  connector and the LED kit (about 80 to 150 g, about 40 mm over the top of
+  the stand) make it top-heavy: it tips at about 12 degrees. An optional
+  base plate under the mouth, held without glue, makes it at least as stable as the
+  penguin lamp with its tail (tip angle about 19.5 degrees).
+- **Plate:** a water lily blossom (Nymphaea), with the cable as its stem.
+  Two tiers of pointed lance petals with chamfered edges and rounded tips
+  (1.5 mm), both solid from the table up, so nothing overhangs. The outer 14
+  petals reach 56 mm from the middle (112 mm tip to tip) and slope from 6.2 mm
+  at 38 mm out to 3 mm at the tips. The inner tier, half a petal turned, has
+  13 shorter petals (48 mm) rising from 5.8 mm at the tips to 8.2 mm towards
+  the middle; the one at the back is left out for the stem. Each petal has a
+  debossed midrib, 0.4 mm deep. It is printed flat side down, in one color
+  (gold suggested), without supports, and weighs about 42 g. The midribs are
+  meant to be colored with an acrylic pen, pink to match the koi; the
+  previews show them so.
+  - A key on the pocket floor at the back, 2.6 mm wide and 3.2 mm high with a
+    chamfered top, fills the cable notch of the mouth (3 x 3.5 mm), so the koi
+    cannot turn. The cable then goes through the middle hole, not the notch.
+  - A closed locating ring on the pocket floor stands inside the mouth: 2.2 mm
+    thick, 5.5 mm high, 0.25 mm clear of the smooth inner wall (radius
+    24.2 mm), with a 45 degree chamfer on its outer top edge. The key is
+    joined to it. 10 triangular crush ribs, 1.2 mm wide, press 0.2 mm into
+    the wall and run out towards the top; they give way or shave off when the
+    koi is pushed on. It is a press fit, and glue is recommended for a
+    permanent hold. (Spring fingers broke at the root in a test print.)
+  - `ring-insert.stl` holds a ring like it, but only 0.1 mm clear of the wall
+    (48.2 mm across, over the ribs 48.8 mm), to glue into a plate
+    printed with the earlier spring fingers, with 9.6 x 1 mm notches in its
+    underside over the finger stubs, and 4 arc spacers (9 mm long, 0.05 mm
+    play per side, a grip tab on top) that center it while the glue sets. The
+    ring prints upside down, so the notches need no bridges, and a small groove
+    on top marks the side that goes to the key.
+  - A round pocket in the top, 1.8 mm deep with 0.3 mm play on the radius,
+    takes the mouth bead of the koi.
+  - A 20 mm hole in the middle, as wide as the cable channel, lets the
+    LED cable and its USB plug through the open mouth.
+  - A groove in the bottom, 4.6 mm wide and 3.2 mm deep, runs from the
+    hole to the back, so the cable lies under the plate and leaves the
+    blossom between two outer petals like a stem. It keeps at least 1.2 mm of plate
+    over it, is a short bridge and prints without supports.
+- **Checks:** the generator reports the tip angle of the stand with and
+  without the plate, for 80 g and 150 g on top, and fails if the key does not
+  fit the notch, the ring lacks its clearance, the ribs do not press by 0.1 to
+  0.3 mm, the groove is left too thin, or if the plate does not reach the
+  penguin lamp's angle with 80 g. The koi must not overlap the plate except
+  where the ribs press, and the plate passes the support check.
+- **Files:** `models/koi-lamp/generate.py`, `base-plate.stl` and
+  `ring-insert.stl` (new),
+  `combined.stl` and `preview-with-connector.stl` (the koi shown on its
+  plate, in gold), `project.json`. The print plate of the koi is
+  unchanged.
+- **Size:** about 200 lines of Python.
+
+### Phase 6: Remove the plan
+
+- **Depends on:** phases 1 to 5.
 - Deletes this file.
 
 ---
 
 ## Open Questions and Assumptions
 
-- **Mouth footprint:** the mouth lip alone (about 58 mm across) gives a
-  wide, stable ring. The lamp's shade and connector are light, so a
-  hollow koi of about 105 g should not tip over. Phase 1 checks the balance
-  point with the connector on top.
+- **Mouth footprint:** the mouth lip alone (about 58 mm across) turned out
+  to be too small: with the shade on, the stand is top-heavy and tips at
+  about 12 degrees. The optional base plate of phase 5 fixes that.
 - **Inside of the head:** a few mm of the inside are visible through the
   open mouth only from below. It is left plain.
 - **Eye height:** about z 30, just above the mouth. Phase 2 may adjust it
