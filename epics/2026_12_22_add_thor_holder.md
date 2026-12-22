@@ -148,10 +148,27 @@ Every phase adds its files to `project.json` and updates the description. Phases
 
 ## Open Questions and Assumptions
 
-- The top edge of the railing is free, and at least 6 of space is left between the railing and the mattress for the back leg (40 deep).
-- The holders hang on the outside of the bed. The hammer sticks out about 81 from the railing, so they should not hang above the ladder or where someone sleeps or sits below.
+### Open questions
+
+None. The mounting, the direction of the shield's handle and the PR strategy are settled.
+
+### Assumptions to validate
+
+Please check these on the bed and the toys. A wrong one changes the design.
+
+| # | Assumption | Needed before | If it is wrong |
+| --- | --- | --- | --- |
+| 1 | The top edge of the railing is free, and there is at least 6 of space between the railing and the mattress, down to 40 below the top edge. | Phase 1 | The back leg gets thinner or shorter. |
+| 2 | The railing is 20 thick where the clip sits, so it fits the 20.6 slot. | Phase 2 (print the test piece from phase 1) | The slot width changes. |
+| 3 | The back of the shield is flat 45 below the handle, where the stop touches it. | Phase 3 | The stop gets longer or shorter. |
+| 4 | The gap between the shield and its handle is about 30 ("about 3 cm"). | Phase 3 | Between 25 and 35 the shield only leans a bit. Outside of that, the hook and the stop change. |
+| 5 | The shield's handle has 80 of free length between its ends, so the 50 wide hook has 15 on each side. | Phase 3 | The hook gets narrower. |
+
+### Assumptions that need no validation
+
+These are decisions for this plan. Comment if you disagree.
+
+- The holders hang on the outside of the bed. The hammer holder sticks out about 81 from the railing, so it should not hang above the ladder or where someone sleeps or sits below.
 - The holders carry the toys only. They are not meant to hold a child who pulls or climbs on them.
-- The shield is flat where the stop touches it, 45 below the handle. A strongly curved shield needs a longer or shorter stop.
-- The 80 of the shield handle is free length between its ends; the 50 wide hook leaves 15 on each side.
 - Material: PLA, like the other models. The print settings are decided in phases 2 and 3.
 - No decoration (runes, lightning) is planned.
